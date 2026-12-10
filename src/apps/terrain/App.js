@@ -38,10 +38,10 @@ const TERRAIN_FIELD_DEFS = {
 };
 
 const PATTERN_FIELDS = {
-  lines: ['count', 'angle'],
-  grid: ['count', 'angle'],
-  triangles: ['count', 'angle'],
-  wavy: ['count', 'angle', 'amplitude', 'frequency', 'phase'],
+  lines: ['count', 'angle', 'cx', 'cy'],
+  grid: ['count', 'angle', 'cx', 'cy'],
+  triangles: ['count', 'angle', 'cx', 'cy'],
+  wavy: ['count', 'angle', 'cx', 'cy', 'amplitude', 'frequency', 'phase'],
   radial: ['count', 'angle', 'cx', 'cy', 'inner'],
   circles: ['count', 'cx', 'cy', 'inner'],
   polar: ['count', 'angle', 'cx', 'cy', 'inner'],
@@ -89,6 +89,47 @@ async function decodeHeightmap(file) {
     data[i] = (0.2126 * px[4 * i] + 0.7152 * px[4 * i + 1] + 0.0722 * px[4 * i + 2]) / 255;
   }
   return { width, height, data };
+}
+
+// A small square standing for the terrain seen from above: drag the dot to
+// place a pattern's centre. Double-click resets it to the middle.
+function CenterPad({ cx, cy, shape, onChange }) {
+  const ref = useRef(null);
+  const dragging = useRef(false);
+  const update = (e) => {
+    const r = ref.current.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * 2 - 1;
+    const y = ((e.clientY - r.top) / r.height) * 2 - 1;
+    const c = (v) => Math.round(Math.max(-1, Math.min(1, v)) * 100) / 100;
+    onChange(c(x), c(y));
+  };
+  return (
+    <div className="flex items-center gap-3">
+      <div
+        ref={ref}
+        className={`relative w-20 h-20 flex-shrink-0 border border-dither-border-light bg-dither-panel cursor-crosshair touch-none ${shape === 'circle' ? 'rounded-full' : ''}`}
+        onPointerDown={(e) => {
+          dragging.current = true;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          update(e);
+        }}
+        onPointerMove={(e) => dragging.current && update(e)}
+        onPointerUp={() => {
+          dragging.current = false;
+        }}
+        onDoubleClick={() => onChange(0, 0)}
+        title="Drag to set the centre, double-click to reset"
+      >
+        <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/10" />
+        <div className="absolute top-1/2 left-0 right-0 h-px bg-white/10" />
+        <div
+          className="absolute w-2.5 h-2.5 rounded-full bg-white -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+          style={{ left: `${((cx + 1) / 2) * 100}%`, top: `${((cy + 1) / 2) * 100}%` }}
+        />
+      </div>
+      <p className="text-[11px] text-dither-muted leading-snug">Centre, seen from above. Drag the dot; double-click to reset.</p>
+    </div>
+  );
 }
 
 function Preview({ result, settings, onOrbit, onDolly }) {
@@ -444,6 +485,16 @@ export default function App() {
                     </button>
                   )}
                 </div>
+                {PATTERN_FIELDS[L.type].includes('cx') && (
+                  <CenterPad
+                    cx={L.cx}
+                    cy={L.cy}
+                    shape={settings.shape}
+                    onChange={(x, y) =>
+                      setSettings((s) => ({ ...s, layers: s.layers.map((l, i) => (i === idx ? { ...l, cx: x, cy: y } : l)) }))
+                    }
+                  />
+                )}
                 {PATTERN_FIELDS[L.type].map((f) => {
                   const [label, min, max, step] = PATTERN_FIELD_DEFS[f];
                   return (
@@ -515,6 +566,12 @@ export default function App() {
                 />
                 {(settings.fog.mode === 'edge' || settings.fog.mode === 'distance+edge') && (
                   <>
+                    <CenterPad
+                      cx={settings.fog.cx}
+                      cy={settings.fog.cy}
+                      shape={settings.shape}
+                      onChange={(x, y) => setSettings((s) => ({ ...s, fog: { ...s.fog, cx: x, cy: y } }))}
+                    />
                     <Slider label="Fog center X" value={settings.fog.cx} min={-1} max={1} onChange={set('fog', 'cx')} />
                     <Slider label="Fog center Y" value={settings.fog.cy} min={-1} max={1} onChange={set('fog', 'cy')} />
                   </>

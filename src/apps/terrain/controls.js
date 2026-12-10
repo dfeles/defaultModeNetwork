@@ -24,7 +24,7 @@ export function Section({ title, children, defaultOpen = true, right }) {
 export function Slider({ label, value, min, max, step = 0.01, onChange, hint }) {
   const decimals = step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step)));
   return (
-    <label className="grid grid-cols-[96px_1fr_52px] items-center gap-2 text-xs text-dither-muted-mid" title={hint}>
+    <label className="grid grid-cols-[96px_1fr_58px] items-center gap-2 text-xs text-dither-muted-mid" title={hint}>
       <span className="truncate">{label}</span>
       <input
         type="range"

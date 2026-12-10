@@ -65,24 +65,24 @@ function sampleParam(fn, t0, t1, approxLen, ds) {
   return pts;
 }
 
-function parallelLines(angleDeg, count, ds, wave) {
+// A family of parallel lines at `angleDeg`, one of them through (cx, cy).
+function parallelLines(angleDeg, count, ds, wave, cx = 0, cy = 0) {
   const a = angleDeg * DEG;
   const dx = Math.cos(a);
   const dy = Math.sin(a);
   const nx = -dy;
   const ny = dx;
-  const R = Math.SQRT2 + 0.01;
+  const R = Math.SQRT2 + Math.hypot(cx, cy) + 0.01;
   const spacing = 2 / Math.max(1, count);
   const curves = [];
   const kMax = Math.ceil(R / spacing);
   for (let k = -kMax; k <= kMax; k++) {
-    const d = (k + 0.5) * spacing - (count % 2 === 1 ? spacing / 2 : 0);
-    if (Math.abs(d) > R) continue;
+    const d = k * spacing;
     curves.push(
       sampleParam(
         (t) => {
           const off = wave ? wave.amp * Math.sin(t * wave.freq * Math.PI + k * wave.phase) : 0;
-          return [dx * t + nx * (d + off), dy * t + ny * (d + off)];
+          return [cx + dx * t + nx * (d + off), cy + dy * t + ny * (d + off)];
         },
         -R,
         R,
@@ -260,16 +260,19 @@ export function buildPatternCurves(L, grid, shape, ds) {
   let raw;
   switch (L.type) {
     case 'lines':
-      raw = parallelLines(L.angle, L.count, ds);
+      raw = parallelLines(L.angle, L.count, ds, null, L.cx, L.cy);
       break;
     case 'grid':
-      raw = [...parallelLines(L.angle, L.count, ds), ...parallelLines(L.angle + 90, L.count, ds)];
+      raw = [
+        ...parallelLines(L.angle, L.count, ds, null, L.cx, L.cy),
+        ...parallelLines(L.angle + 90, L.count, ds, null, L.cx, L.cy),
+      ];
       break;
     case 'triangles':
       raw = [
-        ...parallelLines(L.angle, L.count, ds),
-        ...parallelLines(L.angle + 60, L.count, ds),
-        ...parallelLines(L.angle + 120, L.count, ds),
+        ...parallelLines(L.angle, L.count, ds, null, L.cx, L.cy),
+        ...parallelLines(L.angle + 60, L.count, ds, null, L.cx, L.cy),
+        ...parallelLines(L.angle + 120, L.count, ds, null, L.cx, L.cy),
       ];
       break;
     case 'radial':
@@ -289,7 +292,7 @@ export function buildPatternCurves(L, grid, shape, ds) {
         amp: L.amplitude,
         freq: L.frequency,
         phase: L.phase,
-      });
+      }, L.cx, L.cy);
       break;
     case 'contours':
       raw = contours(grid, L).map((c) => densify(c, ds));
