@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import DitheringMaterial from '../shaders/DitheringMaterial';
+import { ERROR_DIFFUSION_METHODS, ditherErrorDiffusion } from './ditherCpu';
 import ColorPaletteMaterial from '../shaders/ColorPaletteMaterial';
 import AsciiMaterial, { ASCII_PRESETS } from '../shaders/AsciiMaterial';
 
@@ -51,110 +52,15 @@ export async function applyWebGLDithering(image, options = {}) {
     method = 'floyd-steinberg' // 'floyd-steinberg' or 'ordered'
   } = options;
 
-  // Support legacy gradient (0-100): 50 = linear → gamma 1; 0 → 0.25; 100 → 4
+  if (ERROR_DIFFUSION_METHODS.includes(method)) {
+    return ditherErrorDiffusion(image, options);
+  }
+
+  // Legacy gradient (0-100) for the levels below
   const _levelsBlack = levelsBlack !== undefined ? levelsBlack : 0;
   const _levelsWhite = levelsWhite !== undefined ? levelsWhite : 255;
   const _levelsGamma = levelsGamma !== undefined ? levelsGamma : (gradient !== undefined ? 0.25 + (gradient / 100) * 3.75 : 1);
 
-  // Error diffusion algorithms require sequential processing and are hard to parallelize accurately
-  // Use CPU-based implementation for all error diffusion methods, GPU for Ordered
-  const errorDiffusionMethods = [
-    'floyd-steinberg',
-    'atkinson',
-    'jarvis-judice-ninke',
-    'stucki',
-    'burkes',
-    'sierra',
-    'sierra-lite',
-    'two-row-sierra'
-  ];
-  
-  if (errorDiffusionMethods.includes(method)) {
-    // Fall back to CPU implementation for accurate error diffusion
-    const ditheringModule = await import('./dithering');
-    let ditherFunction;
-    
-    switch (method) {
-      case 'floyd-steinberg':
-        ditherFunction = ditheringModule.applyFloydSteinbergDithering;
-        break;
-      case 'atkinson':
-        ditherFunction = ditheringModule.applyAtkinsonDithering;
-        break;
-      case 'jarvis-judice-ninke':
-        ditherFunction = ditheringModule.applyJarvisJudiceNinkeDithering;
-        break;
-      case 'stucki':
-        ditherFunction = ditheringModule.applyStuckiDithering;
-        break;
-      case 'burkes':
-        ditherFunction = ditheringModule.applyBurkesDithering;
-        break;
-      case 'sierra':
-        ditherFunction = ditheringModule.applySierraDithering;
-        break;
-      case 'sierra-lite':
-        ditherFunction = ditheringModule.applySierraLiteDithering;
-        break;
-      case 'two-row-sierra':
-        ditherFunction = ditheringModule.applyTwoRowSierraDithering;
-        break;
-      default:
-        ditherFunction = ditheringModule.applyFloydSteinbergDithering;
-    }
-    
-    // Convert image to ImageData
-    const canvas = document.createElement('canvas');
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const ctx = canvas.getContext('2d');
-    
-    if (image instanceof HTMLCanvasElement) {
-      ctx.drawImage(image, 0, 0);
-    } else {
-      ctx.drawImage(image, 0, 0);
-    }
-    
-    // Downsample if needed
-    let processWidth = image.width;
-    let processHeight = image.height;
-    if (image.width > resolution || image.height > resolution) {
-      if (image.width > image.height) {
-        const scale = resolution / image.width;
-        processWidth = resolution;
-        processHeight = Math.round(image.height * scale);
-      } else {
-        const scale = resolution / image.height;
-        processHeight = resolution;
-        processWidth = Math.round(image.width * scale);
-      }
-      
-      const tempCanvas = document.createElement('canvas');
-      tempCanvas.width = processWidth;
-      tempCanvas.height = processHeight;
-      const tempCtx = tempCanvas.getContext('2d');
-      tempCtx.drawImage(canvas, 0, 0, processWidth, processHeight);
-      canvas.width = processWidth;
-      canvas.height = processHeight;
-      ctx.drawImage(tempCanvas, 0, 0);
-    }
-    
-    const imageData = ctx.getImageData(0, 0, processWidth, processHeight);
-    const dithered = ditherFunction(
-      imageData,
-      colorCount,
-      threshold,
-      contrast,
-      brightness,
-      colorCount > 2 ? colorPalette : null,
-      _levelsBlack,
-      _levelsWhite,
-      _levelsGamma
-    );
-    
-    return dithered;
-  }
-  
   // For Ordered dithering, use GPU
 
   return new Promise((resolve, reject) => {

@@ -2482,3 +2482,15 @@ export function applyGenerativeEffect(ctx, width, height, imageData, mode, optio
     applyGenerativeLines(ctx, width, height, imageData, options);
   }
 }
+
+/** Build the vector (SVG) version of a generative mode. */
+export function buildGenerativeSvg(mode, width, height, imageData, options = {}) {
+  switch (mode) {
+    case 'circles': return buildGenerativeCirclesSvg(width, height, imageData, options);
+    case 'particles': return buildGenerativeParticlesSvg(width, height, imageData, options);
+    case 'topomap': return buildGenerativeTopomapSvg(width, height, imageData, options);
+    case 'spiral': return buildGenerativeSpiralSvg(width, height, imageData, options);
+    case 'spirals': return buildGenerativeSpiralsSvg(width, height, imageData, options);
+    default: return buildGenerativeLinesSvg(width, height, imageData, options);
+  }
+}

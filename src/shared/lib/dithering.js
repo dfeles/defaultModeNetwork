@@ -119,30 +119,38 @@ function hexToRgb(hex) {
  * @param {Array<string>} palette - Array of hex color strings
  * @returns {Array<number>} [r, g, b] of closest color
  */
+// Parsed palettes, so the hot loops don't re-parse hex strings for every pixel
+const parsedPalettes = new WeakMap();
+function parsePalette(palette) {
+  let parsed = parsedPalettes.get(palette);
+  if (!parsed) {
+    parsed = palette.map(hexToRgb);
+    parsedPalettes.set(palette, parsed);
+  }
+  return parsed;
+}
+
+const NO_MATCH = [0, 0, 0];
 function findClosestColor(r, g, b, palette) {
   if (!palette || palette.length === 0) {
     return [r, g, b];
   }
-  
+  const colors = parsePalette(palette);
   let minDistance = Infinity;
-  let closestColor = [0, 0, 0];
-  
-  for (const hexColor of palette) {
-    const [pr, pg, pb] = hexToRgb(hexColor);
-    // Calculate Euclidean distance in RGB space
-    const distance = Math.sqrt(
-      Math.pow(r - pr, 2) + 
-      Math.pow(g - pg, 2) + 
-      Math.pow(b - pb, 2)
-    );
-    
+  let closest = NO_MATCH;
+  for (let i = 0; i < colors.length; i++) {
+    const c = colors[i];
+    const dr = r - c[0];
+    const dg = g - c[1];
+    const db = b - c[2];
+    // Squared Euclidean distance: same ordering as the distance itself, without the sqrt
+    const distance = dr * dr + dg * dg + db * db;
     if (distance < minDistance) {
       minDistance = distance;
-      closestColor = [pr, pg, pb];
+      closest = c;
     }
   }
-  
-  return closestColor;
+  return closest;
 }
 
 /**
