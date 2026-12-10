@@ -6,6 +6,8 @@ import { PATTERN_TYPES } from './pipeline/patterns';
 import { PAGE_SIZES } from './pipeline/render';
 import { buildSvg } from './pipeline/svg';
 import { Section, Slider, Select, Toggle, Button } from './controls';
+import AppHeader from '../../shared/ui/AppHeader';
+import { downloadText } from '../../shared/lib/download';
 
 const STORAGE_KEY = 'terrain-plotter-settings';
 const PRESETS_KEY = 'terrain-plotter-presets';
@@ -35,13 +37,7 @@ async function saveFile(filename, text, mime) {
   if (typeof window.__saveFile === 'function') {
     return window.__saveFile(filename, text);
   }
-  const blob = new Blob([text], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadText(text, filename, mime);
   return true;
 }
 
@@ -424,21 +420,7 @@ export default function App() {
 
   return (
     <div className="h-screen min-h-0 flex flex-col overflow-hidden bg-dither-bg text-dither-text">
-      <header className="py-3 px-5 border-b border-dither-border flex-shrink-0 flex items-center gap-3">
-        <a
-          href="/"
-          className="flex items-center text-white no-underline hover:opacity-70 transition-opacity"
-          title="defaultmodenetwork.cc"
-          aria-label="Back to defaultmodenetwork.cc"
-        >
-          <svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="butt" strokeLinejoin="miter" style={{ overflow: 'visible' }} aria-hidden="true">
-            <path d="M1 1 L8 17 L15 1" />
-            <path d="M3.6 7 H12.4" />
-          </svg>
-        </a>
-        <span className="text-xl font-semibold tracking-wide">Terrain</span>
-        <span className="text-xs text-dither-muted ml-2 hidden md:inline">3D planes to pen-plotter SVG</span>
-        <div className="ml-auto flex items-center gap-2">
+      <AppHeader title="Terrain">
           <select
             className="bg-dither-panel border border-dither-border rounded px-2 py-1.5 text-xs text-dither-text max-w-[180px]"
             value=""
@@ -537,8 +519,7 @@ export default function App() {
           <Button primary onClick={exportSvg} disabled={!result}>
             <Download size={14} /> Export SVG
           </Button>
-        </div>
-      </header>
+      </AppHeader>
 
       <main className="flex-1 flex min-h-0">
         <aside className="w-[340px] flex-shrink-0 border-r border-dither-border overflow-y-auto">

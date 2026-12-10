@@ -4,6 +4,7 @@ export const APPS = [
   { id: 'dither', name: 'Dither', href: '/dither.html' },
   { id: 'svg', name: 'SVG Creator', href: '/app.html' },
   { id: 'gameoflife', name: 'Game of Life', href: '/game-of-life.html' },
+  { id: 'terrain', name: 'Terrain', href: '/terrain.html' },
 ];
 
 /** The ∀ mark linking back to the landing page. */
