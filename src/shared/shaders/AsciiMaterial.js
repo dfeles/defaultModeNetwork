@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getCharPath } from '../../utils/asciiCharPaths';
+import { getCharPath } from '../lib/asciiCharPaths';
 
 // Cache for character atlas textures (keyed by charSet string)
 const charAtlasCache = new Map();

@@ -1,11 +1,11 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { RotateCcw, Download, FileDown, ChevronDown, ChevronRight, Eye, EyeOff, X, Play, Pause, Zap } from 'lucide-react';
-import { ditherImageData } from './utils/webglDithering';
-import { makeOpaquePaletteOnly, applyColorAdjustments } from './utils/dithering';
-import { applyGenerativeEffect, buildGenerativeLinesSvg, buildGenerativeCirclesSvg, buildGenerativeParticlesSvg, buildGenerativeTopomapSvg, buildGenerativeSpiralSvg, buildGenerativeSpiralsSvg } from './utils/generativeEffect';
-import { exportImageToSVG, downloadSVG } from './utils/svgExporter';
-import { HersheyText, hersheyPaths, HERSHEY_FONTS } from './utils/hersheyFont';
-import { parseGifFrames, frameToImg } from './utils/gifDecoder';
+import { ditherImageData } from '../../shared/lib/webglDithering';
+import { makeOpaquePaletteOnly, applyColorAdjustments } from '../../shared/lib/dithering';
+import { applyGenerativeEffect, buildGenerativeLinesSvg, buildGenerativeCirclesSvg, buildGenerativeParticlesSvg, buildGenerativeTopomapSvg, buildGenerativeSpiralSvg, buildGenerativeSpiralsSvg } from '../../shared/lib/generativeEffect';
+import { exportImageToSVG, downloadSVG } from '../../shared/lib/svgExporter';
+import { HersheyText, hersheyPaths, HERSHEY_FONTS } from '../../shared/lib/hersheyFont';
+import { parseGifFrames, frameToImg } from '../../shared/lib/gifDecoder';
 
 function randomColor() {
   return '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');

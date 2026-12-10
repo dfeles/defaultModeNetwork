@@ -1,21 +1,20 @@
 const path = require('path');
-const fs = require('fs');
 
 // Every app this repo ships. `pnpm build` (APP_NAME=all) builds all of them
 // into one output folder; `pnpm start:<name>` runs one app in dev.
 const APPS = {
   dither: {
-    entry: 'src/index-dither.js',
+    entry: 'src/apps/dither/index.js',
     template: 'public/dither.html',
     filename: 'dither.html',
   },
   gameoflife: {
-    entry: 'src/index-gameOfLife.js',
+    entry: 'src/apps/game-of-life/index.js',
     template: 'public/game-of-life.html',
     filename: 'game-of-life.html',
   },
   app: {
-    entry: 'src/index.js',
+    entry: 'src/apps/svg-creator/index.js',
     template: 'public/app.html',
     filename: 'app.html',
   },
@@ -55,6 +54,10 @@ const configureAllApps = (webpackConfig) => {
       })
     );
   });
+
+  // Share React, three.js etc. between the apps so a visitor who opens a
+  // second app only downloads that app's own code.
+  webpackConfig.optimization.splitChunks = { chunks: 'all' };
 
   // CRA's asset manifest assumes a single entry named "main".
   const ManifestPlugin = findPlugin(webpackConfig, 'WebpackManifestPlugin');
@@ -104,38 +107,6 @@ module.exports = {
         configureAllApps(webpackConfig);
       } else {
         configureSingleApp(webpackConfig, appName);
-      }
-
-      // Include mindone package from node_modules for JSX transpilation
-      // (mindone publishes JSX source files, so webpack needs to transpile them)
-      const oneOfRule = webpackConfig.module.rules.find(rule => rule.oneOf);
-
-      if (oneOfRule) {
-        const babelLoaderRule = oneOfRule.oneOf.find(
-          rule => rule.test && (rule.test.toString().includes('jsx') || rule.test.toString().includes('js'))
-        );
-
-        if (babelLoaderRule) {
-          const mindonePath = path.resolve(__dirname, 'node_modules/mindone/src');
-
-          // Only add if mindone is installed in node_modules
-          if (fs.existsSync(mindonePath)) {
-            if (babelLoaderRule.include) {
-              if (Array.isArray(babelLoaderRule.include)) {
-                if (!babelLoaderRule.include.includes(mindonePath)) {
-                  babelLoaderRule.include.push(mindonePath);
-                }
-              } else {
-                babelLoaderRule.include = [babelLoaderRule.include, mindonePath];
-              }
-            } else {
-              babelLoaderRule.include = [
-                path.resolve(__dirname, 'src'),
-                mindonePath
-              ];
-            }
-          }
-        }
       }
 
       // Suppress source map warnings for third-party packages

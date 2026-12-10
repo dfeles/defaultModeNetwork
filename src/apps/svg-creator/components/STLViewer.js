@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { useFrame, extend } from '@react-three/fiber';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader';
 import * as THREE from 'three';
-import EdgeDetectionMaterial from './shaders/EdgeDetectionMaterial';
+import EdgeDetectionMaterial from '../../../shared/shaders/EdgeDetectionMaterial';
 
 // Extend R3F with our custom material
 extend({ EdgeDetectionMaterial });

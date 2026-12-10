@@ -1,16 +1,4 @@
-if (process.env.NODE_ENV === "development") {
-  import("react-grab");
-}
-
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import './index.css';
-import App from './App';
-
-const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
-
+// Create React App insists on src/index.js existing. The real entry points live
+// in src/apps/<app>/index.js and are wired up in craco.config.js; this file just
+// falls back to the Dither app.
+import './apps/dither';

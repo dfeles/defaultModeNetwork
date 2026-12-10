@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Play, Pause, RotateCcw, SkipForward, RotateCcw as RotateCcwIcon } from 'lucide-react';
-import { applyFloydSteinbergDithering, applyOrderedDithering } from '../utils/dithering';
+import { applyFloydSteinbergDithering, applyOrderedDithering } from '../../shared/lib/dithering';
 import * as THREE from 'three';
-import GameOfLifeMaterial from './shaders/GameOfLifeMaterial';
+import GameOfLifeMaterial from '../../shared/shaders/GameOfLifeMaterial';
 import './GameOfLife.css';
 
 // Cellular automata rules

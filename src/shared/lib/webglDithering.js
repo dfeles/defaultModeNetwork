@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import DitheringMaterial from '../components/shaders/DitheringMaterial';
-import ColorPaletteMaterial from '../components/shaders/ColorPaletteMaterial';
-import AsciiMaterial, { ASCII_PRESETS } from '../components/shaders/AsciiMaterial';
+import DitheringMaterial from '../shaders/DitheringMaterial';
+import ColorPaletteMaterial from '../shaders/ColorPaletteMaterial';
+import AsciiMaterial, { ASCII_PRESETS } from '../shaders/AsciiMaterial';
 
 // Shared WebGL renderer for ASCII processing to avoid creating too many contexts
 let sharedAsciiRenderer = null;

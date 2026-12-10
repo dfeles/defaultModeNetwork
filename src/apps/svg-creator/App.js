@@ -4,11 +4,11 @@ import { OrbitControls, PerspectiveCamera } from '@react-three/drei';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { Menu, Settings } from 'lucide-react';
 import STLViewer from './components/STLViewer';
-import ImageViewer from './components/ImageViewer';
-import ControlPanel from './components/ControlPanel';
+import ImageViewer from '../../shared/components/ImageViewer';
+import ControlPanel from '../../shared/components/ControlPanel';
 import ExportPanel from './components/ExportPanel';
-import { exportSceneToSVG, downloadSVG, exportImageToSVG } from './utils/svgExporter';
-import { getSTLFileURL, getImageFileURL } from './config/stlFiles';
+import { exportSceneToSVG, downloadSVG, exportImageToSVG } from '../../shared/lib/svgExporter';
+import { getSTLFileURL, getImageFileURL } from '../../shared/config/stlFiles';
 import { 
   applyFloydSteinbergDithering, 
   applyOrderedDithering,
@@ -20,12 +20,11 @@ import {
   applySierraLiteDithering,
   applyTwoRowSierraDithering,
   applyColorPalette as applyColorPaletteQuantization
-} from './utils/dithering';
-import { ditherImageData, applyWebGLColorPalette, applyWebGLAscii } from './utils/webglDithering';
-import { saveState, loadState, saveLoadedImages, loadLoadedImages } from './utils/statePersistence';
+} from '../../shared/lib/dithering';
+import { ditherImageData, applyWebGLColorPalette, applyWebGLAscii } from '../../shared/lib/webglDithering';
+import { saveState, loadState, saveLoadedImages, loadLoadedImages } from '../../shared/lib/statePersistence';
 
-import { DevOverlay } from 'mindone'
-import './App.css';
+import '../../shared/styles/app-layout.css';
 
 // Helper function to generate rainbow colors (always includes black and white)
 function generateRainbowColors(count) {
@@ -1584,7 +1583,6 @@ function App() {
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
-      <DevOverlay />
       {isDragging && (
         <div className="drag-overlay">
           <div className="drag-overlay-content">

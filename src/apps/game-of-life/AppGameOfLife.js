@@ -3,14 +3,13 @@ import { Canvas, useThree } from '@react-three/fiber';
 import { PerspectiveCamera } from '@react-three/drei';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { Menu, Settings } from 'lucide-react';
-import ImageViewer from './components/ImageViewer';
-import ControlPanel from './components/ControlPanel';
-import GameOfLife from './components/GameOfLife';
-import { getImageFileURL } from './config/stlFiles';
-import { saveState, loadState, saveLoadedImages, loadLoadedImages } from './utils/statePersistence';
+import ImageViewer from '../../shared/components/ImageViewer';
+import ControlPanel from '../../shared/components/ControlPanel';
+import GameOfLife from './GameOfLife';
+import { getImageFileURL } from '../../shared/config/stlFiles';
+import { saveState, loadState, saveLoadedImages, loadLoadedImages } from '../../shared/lib/statePersistence';
 
-import { DevOverlay } from 'mindone'
-import './App.css';
+import '../../shared/styles/app-layout.css';
 
 function App() {
   const [imageFile, setImageFile] = useState(null);
@@ -385,7 +384,6 @@ function App() {
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
-      <DevOverlay />
       
       {/* Floating sidebar toggle buttons */}
       <button

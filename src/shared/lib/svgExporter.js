@@ -13,7 +13,7 @@ import {
   makeOpaquePaletteOnly
 } from './dithering';
 import { ditherImageData, applyWebGLColorPalette, applyWebGLAscii } from './webglDithering';
-import { ASCII_PRESETS } from '../components/shaders/AsciiMaterial';
+import { ASCII_PRESETS } from '../shaders/AsciiMaterial';
 import { getCharPath } from './asciiCharPaths';
 
 /**

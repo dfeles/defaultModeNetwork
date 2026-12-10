@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { RotateCcw, Eye } from 'lucide-react';
-import { ASCII_PRESETS } from '../components/shaders/AsciiMaterial';
-import { getCharPath } from '../utils/asciiCharPaths';
+import { ASCII_PRESETS } from '../../../shared/shaders/AsciiMaterial';
+import { getCharPath } from '../../../shared/lib/asciiCharPaths';
 import './ExportPanel.css';
 
 // Simple switch component (shadcn-style)
