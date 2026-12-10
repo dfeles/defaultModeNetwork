@@ -24,7 +24,10 @@
   },
   "scripts": {
     "start": "APP_NAME=dither craco start",
-    "build": "APP_NAME=dither craco build",
+    "start:dither": "APP_NAME=dither craco start",
+    "start:app": "APP_NAME=app craco start",
+    "start:gameoflife": "APP_NAME=gameoflife craco start",
+    "build": "APP_NAME=all craco build",
     "test": "craco test",
     "eject": "react-scripts eject"
   },
