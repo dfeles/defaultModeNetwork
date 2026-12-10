@@ -25,6 +25,7 @@ import { ditherImageData, applyWebGLColorPalette, applyWebGLAscii } from '../../
 import { saveState, loadState, saveLoadedImages, loadLoadedImages } from '../../shared/lib/statePersistence';
 
 import '../../shared/styles/app-layout.css';
+import AppHeader from '../../shared/ui/AppHeader';
 
 // Helper function to generate rainbow colors (always includes black and white)
 function generateRainbowColors(count) {
@@ -1576,8 +1577,10 @@ function App() {
   };
 
   return (
-    <div 
-      className="app"
+    <div className="app-shell">
+      <AppHeader title="SVG Creator" />
+    <div
+      className="app app--with-header"
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
@@ -2040,6 +2043,7 @@ function App() {
           setGeneratedSVG(null); // Clear SVG when stroke width changes
         }}
       />
+    </div>
     </div>
   );
 }

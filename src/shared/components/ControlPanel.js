@@ -2,7 +2,7 @@ import React from 'react';
 import { Image as ImageIcon, Box, Upload } from 'lucide-react';
 import './ControlPanel.css';
 
-function ControlPanel({ onFileUpload, inputMode, selectedDefaultFile, onDefaultFileSelect, loadedImages, currentImageFileName }) {
+function ControlPanel({ onFileUpload, inputMode, selectedDefaultFile, onDefaultFileSelect, loadedImages, currentImageFileName, allowStl = true }) {
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -14,10 +14,10 @@ function ControlPanel({ onFileUpload, inputMode, selectedDefaultFile, onDefaultF
     
     if (isImage) {
       onFileUpload(file, 'image');
-    } else if (isSTL) {
+    } else if (isSTL && allowStl) {
       onFileUpload(file, 'stl');
     } else {
-      alert('Please select a valid STL file or image (jpg, png, gif, etc.)');
+      alert(allowStl ? 'Please select a valid STL file or image (jpg, png, gif, etc.)' : 'Please select an image (jpg, png, gif, etc.)');
     }
     
     // Reset input so same file can be selected again
@@ -29,7 +29,8 @@ function ControlPanel({ onFileUpload, inputMode, selectedDefaultFile, onDefaultF
     { value: '24_cell_Schlegel.stl', label: '24-Cell (Schlegel)', type: 'stl' },
     { value: '120_Cell.stl', label: '120-Cell', type: 'stl' },
     { value: '600_cell.stl', label: '600-Cell', type: 'stl' }
-  ];
+  ].filter((f) => allowStl || f.type !== 'stl');
+  const uploadLabel = allowStl ? 'Load STL or Image' : 'Load Image';
 
   const handleFileListItemClick = (fileEntry) => {
     if (fileEntry.type === 'image') {
@@ -50,14 +51,14 @@ function ControlPanel({ onFileUpload, inputMode, selectedDefaultFile, onDefaultF
   return (
     <div className="control-panel">
       <div className="panel-section">
-        <label className="file-upload-button" title="Load STL or Image">
+        <label className="file-upload-button" title={uploadLabel}>
           <input
             type="file"
-            accept=".stl,image/*"
+            accept={allowStl ? '.stl,image/*' : 'image/*'}
             onChange={handleFileChange}
             style={{ display: 'none' }}
           />
-          <span className="file-upload-text">Load STL or Image</span>
+          <span className="file-upload-text">{uploadLabel}</span>
           <Upload className="file-upload-icon" size={20} />
         </label>
 
@@ -121,9 +122,19 @@ function ControlPanel({ onFileUpload, inputMode, selectedDefaultFile, onDefaultF
       <div className="panel-section panel-section-controls">
         <h3>Controls</h3>
         <ul className="controls-list">
-          <li><strong>Left Click + Drag:</strong> Rotate</li>
-          <li><strong>Right Click + Drag:</strong> Pan</li>
-          <li><strong>Scroll:</strong> Zoom</li>
+          {inputMode === 'stl' ? (
+            <>
+              <li><strong>Left Click + Drag:</strong> Rotate</li>
+              <li><strong>Right Click + Drag:</strong> Pan</li>
+              <li><strong>Scroll:</strong> Zoom</li>
+            </>
+          ) : (
+            <>
+              <li><strong>Drag:</strong> Pan</li>
+              <li><strong>Scroll / Pinch:</strong> Zoom</li>
+              <li><strong>Drop a file:</strong> Load it</li>
+            </>
+          )}
         </ul>
       </div>
     </div>

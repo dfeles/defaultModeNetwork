@@ -2,19 +2,20 @@
 
 **defaultModeNetwork.cc** is an initiative of open source creative tools, in a world where there is no intellectual property, just a common creative.
 
-This repository holds three browser apps that share one React codebase. Each app has its own entry point and HTML template, and you pick which one to run or build with the `APP_NAME` environment variable.
+This repository holds three browser apps that share one React codebase. `pnpm build` builds all of them, plus the landing page, into one site.
 
-| App | `APP_NAME` | Source | Entry | Dev template | Production output |
-| --- | --- | --- | --- | --- | --- |
-| Dither | `dither` (default) | `src/AppDither.js` | `src/index-dither.js` | `public/dither.html` | `build/index.html` |
-| Game of Life | `gameoflife` | `src/AppGameOfLife.js` | `src/index-gameOfLife.js` | `public/game-of-life.html` | `build/game-of-life.html` |
-| SVG Creator (STL/image to SVG) | anything else, e.g. `stl` | `src/App.js` | `src/index.js` | `public/app.html` | `build/app.html` |
+| App | Page | Source | Dev command |
+| --- | --- | --- | --- |
+| Dither | `/dither.html` | `src/apps/dither/` | `pnpm start` |
+| Game of Life | `/game-of-life.html` | `src/apps/game-of-life/` | `pnpm start:gameoflife` |
+| SVG Creator (STL/image to SVG) | `/app.html` | `src/apps/svg-creator/` | `pnpm start:app` |
+| Landing page | `/` | `public/index.html` | (static) |
 
-The switch lives in `craco.config.js`.
+The list of apps lives in `craco.config.js`.
 
 ## The apps
 
-### Dither (`src/AppDither.js`)
+### Dither (`src/apps/dither/`)
 
 An image dithering and generative art tool with two pages, **Dither** and **Animate**.
 
@@ -25,24 +26,26 @@ An image dithering and generative art tool with two pages, **Dither** and **Anim
 - **Animate page**: lay out frames in a grid with padding and margins, and add corner labels set in Hershey single-stroke fonts.
 - **Export**: PNG, or SVG (one per frame for GIFs), with an optional transparent, stroke-only mode for pen plotters.
 - **Persistence**: settings and named presets are saved in `localStorage`.
+- **Canvas**: scroll or drag to pan, pinch or ⌘/Ctrl-scroll to zoom at the cursor, double-click to fit.
+- **Shortcuts**: ⌘/Ctrl+O open, ⌘/Ctrl+V paste an image, ⌘/Ctrl+E download, Space play/pause frames, ←/→ step frames, +/− zoom, 0 fit, 1 actual size, R random seed. The keyboard button in the header lists them. Double-click a slider's label to reset it.
 
-### Game of Life (`src/AppGameOfLife.js`)
+### Game of Life (`src/apps/game-of-life/`)
 
 Cellular automata seeded from an image. Load an image, and its pixels become the starting grid.
 
 - **Rules**: Conway's Game of Life (B3/S23), Seeds, HighLife, Amoeba, Life without Death and Slow Death.
 - **Continuous modes**: a Belousov-Zhabotinsky-style excitable medium and a reaction-diffusion "morphogenesis" mode, each with their own parameters.
 - **Controls**: play/pause, step, speed and cell size, with pan and zoom on the canvas.
-- Main component: `src/components/GameOfLife.js`.
+- Main component: `src/apps/game-of-life/GameOfLife.js`.
 
-### SVG Creator (`src/App.js`)
+### SVG Creator (`src/apps/svg-creator/`)
 
 The original Default Mode Network project: convert STL meshes or images to SVG.
 
 - **STL mode**: interactive 3D viewer (Three.js via `@react-three/fiber`) with shader-based edge detection, adjustable edge threshold, color and width, and depth shading bands. Export as geometric or shader-based SVG.
   - Left drag rotates, right drag pans, scroll zooms.
 - **Image mode**: dithering (same algorithm set as above), color palettes and an ASCII-art effect, exported as PNG or optimized SVG.
-- **Sample files**: STL and image samples are loaded from the [`dfeles/files`](https://github.com/dfeles/files) repository on GitHub instead of being bundled. See `src/config/stlFiles.js` and [STL_HOSTING_SETUP.md](STL_HOSTING_SETUP.md). In development, `src/setupProxy.js` proxies `/github-stl-files` to GitHub to avoid CORS issues.
+- **Sample files**: STL and image samples are loaded from the [`dfeles/files`](https://github.com/dfeles/files) repository on GitHub instead of being bundled. See `src/shared/config/stlFiles.js` and [STL_HOSTING_SETUP.md](STL_HOSTING_SETUP.md). In development, `src/setupProxy.js` proxies `/github-stl-files` to GitHub to avoid CORS issues.
 
 ## Getting started
 
@@ -54,51 +57,28 @@ pnpm install
 
 ### Running an app locally
 
-The `start` script hardcodes `APP_NAME=dither`, so `pnpm start` always runs the Dither app:
-
 ```bash
-pnpm start            # Dither app at http://localhost:3000
+pnpm start              # Dither at http://localhost:3000
+pnpm start:gameoflife   # Game of Life
+pnpm start:app          # SVG Creator
 ```
 
-To run one of the other apps, call craco directly so your `APP_NAME` is not overwritten by the script:
-
-```bash
-APP_NAME=gameoflife pnpm exec craco start   # Game of Life
-APP_NAME=stl pnpm exec craco start          # SVG Creator
-```
-
-In development every app is served as `index.html`, so each one opens at `http://localhost:3000`.
+In development the app you start is served at `http://localhost:3000/`.
 
 ### Building
 
 ```bash
-pnpm run build                              # Dither -> build/index.html
-APP_NAME=gameoflife pnpm exec craco build   # Game of Life -> build/game-of-life.html
-APP_NAME=stl pnpm exec craco build          # SVG Creator -> build/app.html
+pnpm run build          # every app + landing page -> build/
+npx serve build         # try the production build locally
 ```
 
-Each build writes into `build/` and starts by clearing it, so building one app removes the output of the previous one. Set `OUTPUT_DIR` to send the JavaScript bundle and HTML to another folder (static files from `public/` still go to `build/`).
+`APP_NAME=<dither|gameoflife|app> pnpm exec craco build` builds a single app instead. Set `OUTPUT_DIR` to write the JavaScript bundle and HTML to another folder.
 
 ## Deployment
 
-The site is deployed on [Vercel](https://vercel.com) with the settings in `vercel.json`:
+The site is deployed on [Vercel](https://vercel.com) with the settings in `vercel.json` (`pnpm run build`, output in `build/`). Every app gets its own page, and the code they share (React, three.js, …) is split into common chunks so it is downloaded once. Heavy code that only some features need, like three.js for ordered dithering, the SVG exporter and the Hershey fonts, is loaded on demand.
 
-```json
-{
-  "buildCommand": "pnpm run build",
-  "outputDirectory": "build",
-  "installCommand": "pnpm install"
-}
-```
-
-Because `pnpm run build` sets `APP_NAME=dither`, **only the Dither app is deployed right now**, and it is served at the site root (`build/index.html`). The Game of Life and SVG Creator apps are not part of the Vercel build.
-
-Things to know if you change this:
-
-- `public/index.html` is a landing page with cards linking to `app.html` and `game-of-life.html`. Create React App uses it as its default template, so it is not copied to `build/` and is not deployed today.
-- `public/app.html` and `public/game-of-life.html` are copied into `build/` as raw templates (no script tags), so those URLs load a blank page unless that app is actually built into the same output.
-- To ship several apps, build each one with its `APP_NAME` and merge the outputs into one folder (for example with `OUTPUT_DIR` per app, then copying the results together), and point `buildCommand` at a script that does this.
-- STL and sample image files are fetched from GitHub at runtime, so they don't count against Vercel bandwidth.
+STL and sample image files are fetched from GitHub at runtime, so they don't count against Vercel bandwidth.
 
 ## Tech stack
 
@@ -113,24 +93,34 @@ Things to know if you change this:
 
 ```
 defaultModeNetwork/
-├── craco.config.js          # APP_NAME switch: entry point, HTML template, output name
-├── vercel.json              # Vercel build settings
+├── craco.config.js            # The apps: entry point, HTML template and page name for each
+├── vercel.json                # Vercel build settings
 ├── public/
-│   ├── dither.html          # Dither template
-│   ├── game-of-life.html    # Game of Life template
-│   ├── app.html             # SVG Creator template
-│   └── index.html           # Landing page (not currently deployed)
+│   ├── index.html             # Landing page
+│   ├── dither.html            # HTML templates for each app
+│   ├── game-of-life.html
+│   └── app.html
 └── src/
-    ├── AppDither.js         # Dither app
-    ├── AppGameOfLife.js     # Game of Life app
-    ├── App.js               # SVG Creator app
-    ├── index-dither.js      # Dither entry
-    ├── index-gameOfLife.js  # Game of Life entry
-    ├── index.js             # SVG Creator entry
-    ├── setupProxy.js        # Dev proxy for GitHub-hosted files
-    ├── config/stlFiles.js   # Remote STL/image file URLs
-    ├── components/          # STLViewer, ImageViewer, GameOfLife, ControlPanel, ExportPanel, shaders
-    └── utils/               # Dithering (CPU + WebGL), generative effects, SVG export, GIF decoding, Hershey fonts, state persistence
+    ├── apps/
+    │   ├── dither/
+    │   │   ├── AppDither.js       # Layout, image layers, frames, export actions
+    │   │   ├── settings.js        # Every setting with its default, load/save, migrations
+    │   │   ├── pipeline.js        # Preview, PNG and SVG rendering as plain functions
+    │   │   ├── animateExport.js   # Animate grid SVG pages
+    │   │   ├── hooks.js           # Latest-only renderer, image loading, shortcuts
+    │   │   └── components/        # Panels, canvas with pan/zoom, toolbar, Animate page
+    │   ├── game-of-life/          # AppGameOfLife.js, GameOfLife.js (simulations + controls)
+    │   └── svg-creator/           # App.js, STL viewer, export panel
+    ├── shared/
+    │   ├── mountApp.js            # Shared entry: mounts an app, dev-only tools
+    │   ├── ui/                    # Header with ∀ link, slider, toggles, toasts
+    │   ├── components/            # ControlPanel, ImageViewer (SVG Creator + Game of Life)
+    │   ├── lib/                   # Dithering (CPU + WebGL), generative effects, SVG export, GIF, Hershey fonts, colors
+    │   ├── shaders/               # three.js materials
+    │   ├── config/stlFiles.js     # Remote STL/image file URLs
+    │   └── styles/                # Tailwind entry and the sidebar layout CSS
+    ├── index.js                   # Required by Create React App; falls back to Dither
+    └── setupProxy.js              # Dev proxy for GitHub-hosted files
 ```
 
 ## Philosophy

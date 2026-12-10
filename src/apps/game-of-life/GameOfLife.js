@@ -5,58 +5,46 @@ import * as THREE from 'three';
 import GameOfLifeMaterial from '../../shared/shaders/GameOfLifeMaterial';
 import './GameOfLife.css';
 
-// Cellular automata rules
-// B = birth counts, S = survival counts
+// Cellular automata rules: B = birth neighbor counts, S = survival counts
+const AUTOMATA_RULES = {
+  'game-of-life': { birth: [3], survive: [2, 3] }, // B3/S23 - Conway's Game of Life
+  'seeds': { birth: [2], survive: [] }, // B2/S - explosive growth
+  'highlife': { birth: [3, 6], survive: [2, 3] }, // B36/S23 - has replicators
+  'amoeba': { birth: [3, 5, 7], survive: [1, 3, 5, 8] }, // B357/S1358 - organic growth
+  'life-without-death': { birth: [3], survive: [0, 1, 2, 3, 4, 5, 6, 7, 8] }, // cells never die
+  'slow-death': { birth: [3], survive: [0, 1, 2, 3, 4, 5, 6] }, // dies only when crowded
+};
+
+// Lookup tables: next state indexed by [alive * 9 + neighbors]
+const RULE_TABLES = Object.fromEntries(
+  Object.entries(AUTOMATA_RULES).map(([name, { birth, survive }]) => {
+    const table = new Uint8Array(18);
+    birth.forEach((n) => { table[n] = 1; });
+    survive.forEach((n) => { table[9 + n] = 1; });
+    return [name, table];
+  })
+);
+
+// One generation on a wrapping (toroidal) grid of 0/1 values.
 function getNextGeneration(grid, width, height, rule = 'game-of-life') {
-  const newGrid = new Array(height).fill(null).map(() => new Array(width).fill(0));
-  
-  // Define rules for different automata
-  const rules = {
-    'game-of-life': { birth: [3], survive: [2, 3] }, // B3/S23 - Conway's Game of Life
-    'seeds': { birth: [2], survive: [] }, // B2/S - Seeds (explosive growth)
-    'highlife': { birth: [3, 6], survive: [2, 3] }, // B36/S23 - HighLife (has replicators)
-    'amoeba': { birth: [3, 5, 7], survive: [1, 3, 5, 8] }, // B357/S1358 - Amoeba (organic growth patterns)
-    'life-without-death': { birth: [3], survive: [0, 1, 2, 3, 4, 5, 6, 7, 8] }, // B3/S012345678 - Life without Death (cells never die)
-    'slow-death': { birth: [3], survive: [0, 1, 2, 3, 4, 5, 6] }, // B3/S01234567 - Slow Death (dies only when completely surrounded)
-  };
-  
-  const ruleSet = rules[rule] || rules['game-of-life'];
-  const birthCounts = ruleSet.birth;
-  const surviveCounts = ruleSet.survive;
-  
+  const table = RULE_TABLES[rule] || RULE_TABLES['game-of-life'];
+  const newGrid = new Array(height);
   for (let y = 0; y < height; y++) {
+    const up = grid[y === 0 ? height - 1 : y - 1];
+    const row = grid[y];
+    const down = grid[y === height - 1 ? 0 : y + 1];
+    const out = new Array(width);
     for (let x = 0; x < width; x++) {
-      let neighbors = 0;
-      
-      // Count living neighbors (8 directions)
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          if (dx === 0 && dy === 0) continue;
-          
-          const ny = y + dy;
-          const nx = x + dx;
-          
-          // Wrap around edges (toroidal)
-          const wrappedY = (ny + height) % height;
-          const wrappedX = (nx + width) % width;
-          
-          if (grid[wrappedY][wrappedX] === 1) {
-            neighbors++;
-          }
-        }
-      }
-      
-      // Apply cellular automata rules
-      if (grid[y][x] === 1) {
-        // Living cell - survives if neighbor count is in survive list
-        newGrid[y][x] = surviveCounts.includes(neighbors) ? 1 : 0;
-      } else {
-        // Dead cell - becomes alive if neighbor count is in birth list
-        newGrid[y][x] = birthCounts.includes(neighbors) ? 1 : 0;
-      }
+      const l = x === 0 ? width - 1 : x - 1;
+      const r = x === width - 1 ? 0 : x + 1;
+      const neighbors =
+        (up[l] === 1) + (up[x] === 1) + (up[r] === 1) +
+        (row[l] === 1) + (row[r] === 1) +
+        (down[l] === 1) + (down[x] === 1) + (down[r] === 1);
+      out[x] = table[(row[x] === 1 ? 9 : 0) + neighbors];
     }
+    newGrid[y] = out;
   }
-  
   return newGrid;
 }
 
@@ -306,7 +294,6 @@ function GameOfLife({
   const setGeneration = externalSetGeneration || setLocalGeneration;
   
   const [speed, setSpeed] = useState(300); // milliseconds per generation
-  const intervalRef = useRef(null);
   const canvasRef = useRef(null);
   const rendererRef = useRef(null); // WebGL renderer
   const sceneRef = useRef(null); // Three.js scene
@@ -315,8 +302,6 @@ function GameOfLife({
   const materialRef = useRef(null); // Shader material
   const textureRef = useRef(null); // Grid texture
   const gridRef = useRef(grid); // Keep ref in sync with grid state
-  const isUpdatingRef = useRef(false); // Prevent overlapping updates
-  const intervalIdRef = useRef(null); // Track the actual interval ID to prevent duplicates
   const simulationTypeRef = useRef('cellular-automata'); // Keep ref in sync with simulation type
   const automataRuleRef = useRef('game-of-life'); // Keep ref in sync with automata rule
   const reactionDiffusionParamsRef = useRef({ feed: 0.055, kill: 0.062, diffA: 1.0, diffB: 0.5 }); // Keep ref in sync with reaction-diffusion params
@@ -402,7 +387,13 @@ function GameOfLife({
   }, [morphParams]);
 
   // Initialize grid from image when imageData or cellSize changes (only if Cellular Automata is enabled)
+  // Only the controls instance owns the simulation. The 'main' instance just
+  // draws the shared grid; if both ran, steps were doubled and the main one
+  // ignored the speed and rule picked in the controls.
+  const ownsSimulation = displayMode !== 'main';
+
   useEffect(() => {
+    if (!ownsSimulation) return;
     if (!isEnabled) {
       setGrid(null);
       return;
@@ -582,29 +573,28 @@ function GameOfLife({
         setGrid(null);
       }
     }
-  }, [imageData, cellSize, useDithering, ditheringMethod, ditheringThreshold, setGrid, setGeneration, setIsRunning, isEnabled, simulationType]);
+  }, [imageData, cellSize, useDithering, ditheringMethod, ditheringThreshold, setGrid, setGeneration, setIsRunning, isEnabled, simulationType, ownsSimulation]);
 
-  // Convert grid to texture data
-  const gridToTextureData = useCallback((gridData) => {
+  // Write the grid into an RGBA byte buffer (reused between frames when the size matches)
+  const gridToTextureData = useCallback((gridData, target) => {
     if (!gridData) return null;
-    
     const width = gridData[0].length;
     const height = gridData.length;
-    const data = new Uint8Array(width * height * 4);
-    
+    const data = target && target.length === width * height * 4 ? target : new Uint8Array(width * height * 4);
+    let i = 0;
     for (let y = 0; y < height; y++) {
+      const row = gridData[y];
       for (let x = 0; x < width; x++) {
-        const value = gridData[y][x];
-        const idx = (y * width + x) * 4;
-        // Handle both binary (0/1) and continuous (0-1) values
+        const value = row[x];
+        // Binary (0/1) and continuous (0-1) values
         const intensity = value === 1 ? 255 : Math.floor(value * 255);
-        data[idx] = intensity;     // R
-        data[idx + 1] = intensity; // G
-        data[idx + 2] = intensity; // B
-        data[idx + 3] = 255;       // A
+        data[i] = intensity;
+        data[i + 1] = intensity;
+        data[i + 2] = intensity;
+        data[i + 3] = 255;
+        i += 4;
       }
     }
-    
     return { data, width, height };
   }, []);
 
@@ -643,24 +633,19 @@ function GameOfLife({
     const camera = cameraRef.current;
     const material = materialRef.current;
     
-    // Convert grid to texture data
-    const textureData = gridToTextureData(grid);
+    // Update the grid texture in place when its size is unchanged
+    const existing = textureRef.current;
+    const sameSize = existing && existing.image.width === width && existing.image.height === height;
+    const textureData = gridToTextureData(grid, sameSize ? existing.image.data : null);
     if (!textureData) return;
-    
-    // Dispose old texture
-    if (textureRef.current) {
-      textureRef.current.dispose();
+    if (sameSize) {
+      existing.needsUpdate = true;
+    } else {
+      if (existing) existing.dispose();
+      textureRef.current = new THREE.DataTexture(textureData.data, width, height, THREE.RGBAFormat);
+      textureRef.current.flipY = false;
+      textureRef.current.needsUpdate = true;
     }
-    
-    // Create new texture with current grid data
-    textureRef.current = new THREE.DataTexture(
-      textureData.data,
-      textureData.width,
-      textureData.height,
-      THREE.RGBAFormat
-    );
-    textureRef.current.flipY = false;
-    textureRef.current.needsUpdate = true;
     material.uniforms.tGrid.value = textureRef.current;
     
     // Update uniforms
@@ -751,204 +736,91 @@ function GameOfLife({
     };
   }, []);
 
-  // Game loop
-  useEffect(() => {
-    // Don't run if conditions aren't met
-    if (!isRunning || !grid || !isEnabled) {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-        intervalIdRef.current = null;
-      }
-      isUpdatingRef.current = false;
-      return;
-    }
-    
-    // CRITICAL: Sync ALL refs with actual state BEFORE creating interval
-    // This ensures we always start from the correct state and simulation type
-    gridRef.current = grid;
-    simulationTypeRef.current = simulationType;
-    automataRuleRef.current = automataRule;
-    reactionDiffusionParamsRef.current = reactionDiffusionParams;
-    diffusionRateRef.current = diffusionRate;
-    bzParamsRef.current = bzParams;
-    coralParamsRef.current = coralParams;
-    morphParamsRef.current = morphParams;
-    
-    // Ensure reaction-diffusion state is initialized if we're using that simulation type
-    if (simulationType === 'reaction-diffusion' && grid && (!reactionGridRef.current || !reactionGridRef.current.gridA)) {
-      const width = grid[0].length;
-      const height = grid.length;
-      const gridA = new Array(height).fill(null).map(() => new Array(width).fill(1));
-      const gridB = grid.map(row => row.map(val => typeof val === 'number' ? val : 0));
-      reactionGridRef.current = { gridA, gridB };
-    }
-    
-    // Clear any existing interval first to prevent duplicates
-    if (intervalRef.current && intervalIdRef.current === intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-      intervalIdRef.current = null;
-    }
-    isUpdatingRef.current = false;
-    
-    // Create interval that advances exactly one generation per tick
-    const intervalId = setInterval(() => {
-      // Double-check this is still the active interval (prevent stale intervals)
-      if (intervalIdRef.current !== intervalId) {
-        return;
-      }
-      
-      // Skip if previous update is still processing
-      if (isUpdatingRef.current) {
-        return;
-      }
-      
-      isUpdatingRef.current = true;
-      
-      // Use the ref to get the absolute latest grid state
-      // But ensure it's in sync - use the ref value that was set at interval creation
-      const currentGrid = gridRef.current;
-      if (!currentGrid) {
-        isUpdatingRef.current = false;
-        if (intervalRef.current === intervalId) {
-          clearInterval(intervalId);
-          intervalRef.current = null;
-          intervalIdRef.current = null;
-        }
-        return;
-      }
-      
-      let newGrid;
-      const width = currentGrid[0].length;
-      const height = currentGrid.length;
-      
-      // Use refs to get the latest simulation type and rule (not closure values)
-      const currentSimulationType = simulationTypeRef.current;
-      const currentAutomataRule = automataRuleRef.current;
-      
-      // Compute next step based on simulation type
-      if (currentSimulationType === 'cellular-automata') {
-        newGrid = getNextGeneration(currentGrid, width, height, currentAutomataRule);
-      } else if (currentSimulationType === 'reaction-diffusion') {
-        const reactionState = reactionGridRef.current;
-        if (!reactionState || !reactionState.gridA || !reactionState.gridB) {
-          // If reaction-diffusion state is missing, initialize it from current grid
+  // Advance the simulation by one step from `currentGrid`. Uses refs, so it
+  // always sees the latest simulation type and parameters.
+  const computeStep = useCallback((currentGrid) => {
+    const width = currentGrid[0].length;
+    const height = currentGrid.length;
+    switch (simulationTypeRef.current) {
+      case 'cellular-automata':
+        return getNextGeneration(currentGrid, width, height, automataRuleRef.current);
+      case 'reaction-diffusion': {
+        const state = reactionGridRef.current;
+        if (!state || !state.gridA || !state.gridB) {
           const gridA = new Array(height).fill(null).map(() => new Array(width).fill(1));
-          const gridB = currentGrid.map(row => row.map(val => val)); // Copy current grid as B
+          const gridB = currentGrid.map((row) => row.map((v) => (typeof v === 'number' ? v : 0)));
           reactionGridRef.current = { gridA, gridB };
-          newGrid = gridB; // Display the B layer
-        } else {
-          const updated = updateReactionDiffusion(reactionState.gridA, reactionState.gridB, width, height, reactionDiffusionParamsRef.current);
-          reactionGridRef.current = updated;
-          newGrid = updated.gridB; // Display the B layer (catalyst)
+          return gridB;
         }
-      } else if (currentSimulationType === 'diffusion') {
-        newGrid = updateDiffusion(currentGrid, width, height, diffusionRateRef.current);
-        diffusionGridRef.current = newGrid;
-      } else if (currentSimulationType === 'slime-mold') {
-        newGrid = updateSlimeMold(currentGrid, width, height);
-      } else if (currentSimulationType === 'belousov-zhabotinsky') {
-        newGrid = updateBelousovZhabotinsky(currentGrid, width, height, bzParamsRef.current);
-      } else if (currentSimulationType === 'coral-growth') {
-        newGrid = updateCoralGrowth(currentGrid, width, height, coralParamsRef.current);
-      } else if (currentSimulationType === 'morphogenesis') {
-        newGrid = updateMorphogenesis(currentGrid, width, height, morphParamsRef.current);
-      } else {
-        // Unknown simulation type - don't update
-        isUpdatingRef.current = false;
-        return;
+        const updated = updateReactionDiffusion(state.gridA, state.gridB, width, height, reactionDiffusionParamsRef.current);
+        reactionGridRef.current = updated;
+        return updated.gridB; // the visible (catalyst) layer
       }
-      
-      // Update state FIRST - this ensures React state is the source of truth
-      setGrid(newGrid);
-      setGeneration(prev => prev + 1);
-      
-      // Then update ref to match - this ensures next iteration uses the new state
-      gridRef.current = newGrid;
-      
-      // Call onGridChange asynchronously
-      if (onGridChangeRef.current) {
-        setTimeout(() => {
-          onGridChangeRef.current?.(newGrid);
-        }, 0);
+      case 'diffusion': {
+        const next = updateDiffusion(currentGrid, width, height, diffusionRateRef.current);
+        diffusionGridRef.current = next;
+        return next;
       }
-      
-      // Clear the updating flag immediately after queuing the update
-      // The interval timing (speed) will naturally prevent overlapping updates
-      // Use a small fixed delay just to ensure React has queued the state update
-      setTimeout(() => {
-        isUpdatingRef.current = false;
-      }, 10);
-    }, speed);
-    
-    intervalRef.current = intervalId;
-    intervalIdRef.current = intervalId;
-    
-    return () => {
-      if (intervalRef.current === intervalId) {
-        clearInterval(intervalId);
-        intervalRef.current = null;
-        intervalIdRef.current = null;
+      case 'slime-mold':
+        return updateSlimeMold(currentGrid, width, height);
+      case 'belousov-zhabotinsky':
+        return updateBelousovZhabotinsky(currentGrid, width, height, bzParamsRef.current);
+      case 'coral-growth':
+        return updateCoralGrowth(currentGrid, width, height, coralParamsRef.current);
+      case 'morphogenesis':
+        return updateMorphogenesis(currentGrid, width, height, morphParamsRef.current);
+      default:
+        return null;
+    }
+  }, []);
+
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
+
+  // Game loop on requestAnimationFrame: one generation every `speed` ms. When
+  // `speed` is shorter than a frame, several generations run per frame and only
+  // the last one is drawn. Speed can change while running.
+  useEffect(() => {
+    if (!ownsSimulation || !isRunning || !isEnabled || !gridRef.current) return undefined;
+    let raf = 0;
+    let last = performance.now();
+    let pending = 0;
+    const tick = (now) => {
+      pending += now - last;
+      last = now;
+      const interval = Math.max(1, speedRef.current);
+      if (pending >= interval) {
+        const steps = Math.min(16, Math.floor(pending / interval));
+        pending = Math.min(pending - steps * interval, interval);
+        let g = gridRef.current;
+        let done = 0;
+        for (; done < steps && g; done++) {
+          const next = computeStep(g);
+          if (!next) break;
+          g = next;
+        }
+        if (done > 0) {
+          gridRef.current = g;
+          setGrid(g);
+          setGeneration((prev) => prev + done);
+          onGridChangeRef.current?.(g);
+        }
       }
-      isUpdatingRef.current = false;
+      raf = requestAnimationFrame(tick);
     };
-    // Only depend on isRunning, speed, isEnabled, and ALL the values we need to sync
-    // Include all state that affects simulation so refs are synced when any of them change
-  }, [isRunning, speed, isEnabled, grid, simulationType, automataRule, reactionDiffusionParams, diffusionRate, bzParams, coralParams, morphParams]);
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [ownsSimulation, isRunning, isEnabled, computeStep, setGrid, setGeneration]);
 
   const handleStep = () => {
     const currentGrid = gridRef.current || grid;
     if (!currentGrid) return;
-    
-    const width = currentGrid[0].length;
-    const height = currentGrid.length;
-    let newGrid;
-    
-    // Use refs to get the latest simulation type and rule
-    const currentSimulationType = simulationTypeRef.current;
-    const currentAutomataRule = automataRuleRef.current;
-    
-    // Compute next step based on simulation type
-    if (currentSimulationType === 'cellular-automata') {
-      newGrid = getNextGeneration(currentGrid, width, height, currentAutomataRule);
-    } else if (currentSimulationType === 'reaction-diffusion') {
-      const reactionState = reactionGridRef.current;
-      if (reactionState) {
-        const updated = updateReactionDiffusion(reactionState.gridA, reactionState.gridB, width, height, reactionDiffusionParamsRef.current);
-        reactionGridRef.current = updated;
-        newGrid = updated.gridB;
-      } else {
-        return;
-      }
-    } else if (currentSimulationType === 'diffusion') {
-      newGrid = updateDiffusion(currentGrid, width, height, diffusionRateRef.current);
-      diffusionGridRef.current = newGrid;
-    } else if (currentSimulationType === 'slime-mold') {
-      newGrid = updateSlimeMold(currentGrid, width, height);
-    } else if (currentSimulationType === 'belousov-zhabotinsky') {
-      newGrid = updateBelousovZhabotinsky(currentGrid, width, height, bzParamsRef.current);
-    } else if (currentSimulationType === 'coral-growth') {
-      newGrid = updateCoralGrowth(currentGrid, width, height, coralParamsRef.current);
-    } else if (currentSimulationType === 'morphogenesis') {
-      newGrid = updateMorphogenesis(currentGrid, width, height, morphParamsRef.current);
-    } else {
-      return;
-    }
-    
-    // Update ref immediately
+    const newGrid = computeStep(currentGrid);
+    if (!newGrid) return;
     gridRef.current = newGrid;
-    
-    // Update state
     setGrid(newGrid);
-    setGeneration(prev => prev + 1);
-    
-    // Call onGridChange asynchronously
-    if (onGridChangeRef.current) {
-      setTimeout(() => {
-        onGridChangeRef.current?.(newGrid);
-      }, 0);
-    }
+    setGeneration((prev) => prev + 1);
+    onGridChangeRef.current?.(newGrid);
   };
 
   const handleReset = () => {
@@ -1523,12 +1395,12 @@ function GameOfLife({
                     <span>Speed</span>
                     <input
                       type="range"
-                      min="50"
+                      min="10"
                       max="2000"
-                      step="50"
+                      step="10"
                       value={speed}
                       onChange={(e) => setSpeed(Number(e.target.value))}
-                      disabled={!grid || isRunning}
+                      disabled={!grid}
                       style={{ width: '100%', marginTop: '8px' }}
                     />
                     <span className="value-display">{speed}ms</span>

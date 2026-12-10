@@ -10,6 +10,7 @@ import { getImageFileURL } from '../../shared/config/stlFiles';
 import { saveState, loadState, saveLoadedImages, loadLoadedImages } from '../../shared/lib/statePersistence';
 
 import '../../shared/styles/app-layout.css';
+import AppHeader from '../../shared/ui/AppHeader';
 
 function App() {
   const [imageFile, setImageFile] = useState(null);
@@ -377,8 +378,10 @@ function App() {
   }, []);
 
   return (
-    <div 
-      className="app"
+    <div className="app-shell">
+      <AppHeader title="Game of Life" />
+    <div
+      className="app app--with-header"
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
@@ -408,6 +411,7 @@ function App() {
             <ControlPanel
               onFileUpload={handleFileUpload}
               inputMode="image"
+              allowStl={false}
               selectedDefaultFile={selectedDefaultFile}
               onDefaultFileSelect={handleDefaultFileSelect}
               loadedImages={loadedImages}
@@ -432,6 +436,7 @@ function App() {
       <ControlPanel
         onFileUpload={handleFileUpload}
         inputMode="image"
+        allowStl={false}
         selectedDefaultFile={selectedDefaultFile}
         onDefaultFileSelect={handleDefaultFileSelect}
         loadedImages={loadedImages}
@@ -547,6 +552,7 @@ function App() {
         cellularAutomataEnabled={cellularAutomataEnabled}
         setCellularAutomataEnabled={setCellularAutomataEnabled}
       />
+    </div>
     </div>
   );
 }

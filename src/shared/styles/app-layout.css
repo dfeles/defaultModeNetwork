@@ -314,3 +314,22 @@
   }
 }
 
+
+/* Shared header above the app (see shared/ui/AppHeader.js) */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.app.app--with-header {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+.app--with-header .sidebar-content {
+  top: 48px;
+}
