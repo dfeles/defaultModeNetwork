@@ -10,8 +10,9 @@ const smooth = (a, b, x) => {
 };
 
 // Fog amount for a point from its normalised depth (0 near, 1 far) and
-// normalised height (0 lowest, 1 highest).
-export function fogAmount(fog, depth01, height01) {
+// normalised height (0 lowest, 1 highest) and distance from the centre of
+// the shape (0 centre, 1 edge).
+export function fogAmount(fog, depth01, height01, edge01 = 0) {
   let t;
   switch (fog.mode) {
     case 'valley':
@@ -19,6 +20,13 @@ export function fogAmount(fog, depth01, height01) {
       break;
     case 'peaks':
       t = height01;
+      break;
+    case 'edge':
+    case 'edge-square':
+      t = edge01;
+      break;
+    case 'distance+edge':
+      t = Math.max(depth01, edge01);
       break;
     case 'distance+valley':
       t = Math.max(depth01, 1 - height01);

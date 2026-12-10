@@ -65,6 +65,8 @@ export const DEFAULT_SETTINGS = {
     minDash: 0.25,
     jitter: 1,
     seed: 1,
+    cx: 0,
+    cy: 0,
   },
   page: { size: 'A4', orientation: 'landscape', width: 210, height: 297, margin: 15, zoom: 1, offsetX: 0, offsetY: 0, penWidth: 0.3 },
   optimize: { simplify: 0.02, minLength: 0.2, join: 0.05, sort: true },
@@ -129,6 +131,15 @@ export const PRESETS = [
       layers: [{ type: 'lines', count: 110, angle: 0 }],
       camera: { azimuth: 10, elevation: 18, distance: 3.2 },
       fog: { enabled: true, mode: 'valley', start: 0.45, end: 0.9, style: 'dashes', period: 2, growth: 2 },
+    }),
+  },
+  {
+    name: 'Edge fade',
+    settings: merge({
+      terrain: { type: 'mountains', seed: 31, scale: 2, contrast: 1.5, falloff: 0.2, height: 0.45 },
+      layers: [{ type: 'grid', count: 60, angle: 0 }],
+      camera: { azimuth: 30, elevation: 40, distance: 3.4 },
+      fog: { enabled: true, mode: 'edge', start: 0.45, end: 1, style: 'dashes', period: 2, growth: 2 },
     }),
   },
   {

@@ -507,9 +507,18 @@ export default function App() {
                     { id: 'valley', label: 'Low ground (valley mist)' },
                     { id: 'peaks', label: 'High ground (clouds)' },
                     { id: 'distance+valley', label: 'Distance + valleys' },
+                    { id: 'edge', label: 'Edges, circular (fade from centre)' },
+                    { id: 'edge-square', label: 'Edges, square' },
+                    { id: 'distance+edge', label: 'Distance + circular edges' },
                   ]}
                   onChange={set('fog', 'mode')}
                 />
+                {(settings.fog.mode === 'edge' || settings.fog.mode === 'distance+edge') && (
+                  <>
+                    <Slider label="Fog center X" value={settings.fog.cx} min={-1} max={1} onChange={set('fog', 'cx')} />
+                    <Slider label="Fog center Y" value={settings.fog.cy} min={-1} max={1} onChange={set('fog', 'cy')} />
+                  </>
+                )}
                 <Slider label="Start" value={settings.fog.start} min={0} max={1} onChange={set('fog', 'start')} />
                 <Slider label="End" value={settings.fog.end} min={0} max={1} onChange={set('fog', 'end')} />
                 <Slider label="Curve" value={settings.fog.curve} min={0.2} max={4} onChange={set('fog', 'curve')} />

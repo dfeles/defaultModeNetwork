@@ -210,9 +210,13 @@ export function renderScene(S, image) {
     if (curve.kind === 'surface') {
       const h = gridHeight(grid, p[0], p[1]);
       out[3] = h;
+      out[4] = p[0];
+      out[5] = p[1];
       return cam.project(p[0], h * hs, p[1], out);
     }
     out[3] = Math.max(0, p[1] / (hs || 1));
+    out[4] = p[0];
+    out[5] = p[2];
     return cam.project(p[0], p[1], p[2], out);
   };
   const visAt = (curve, p, out) => {
@@ -222,8 +226,8 @@ export function renderScene(S, image) {
   const mid = (a, b) => (a.length === 2 ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]);
 
   const runs = []; // { layer, sx:[], sy:[], d:[], h:[] }
-  const P = [0, 0, 0, 0];
-  const Q = [0, 0, 0, 0];
+  const P = [0, 0, 0, 0, 0, 0];
+  const Q = [0, 0, 0, 0, 0, 0];
   for (const curve of curves) {
     const pts = curve.pts;
     let run = null;
@@ -234,6 +238,8 @@ export function renderScene(S, image) {
       r.sy.push(o[1]);
       r.d.push(o[2]);
       r.h.push(o[3]);
+      r.x.push(o[4]);
+      r.y.push(o[5]);
     };
     for (let k = 0; k < pts.length; k++) {
       const p = pts[k];
@@ -251,7 +257,7 @@ export function renderScene(S, image) {
         if (evalPoint(curve, edge, Q)) {
           if (prevVis && run) push(run, Q);
           if (vis) {
-            run = { layer: curve.layer, sx: [], sy: [], d: [], h: [] };
+            run = { layer: curve.layer, sx: [], sy: [], d: [], h: [], x: [], y: [] };
             push(run, Q);
           }
         }
@@ -261,7 +267,7 @@ export function renderScene(S, image) {
         }
       }
       if (vis) {
-        if (!run) run = { layer: curve.layer, sx: [], sy: [], d: [], h: [] };
+        if (!run) run = { layer: curve.layer, sx: [], sy: [], d: [], h: [], x: [], y: [] };
         push(run, P);
       }
       prevVis = vis;
@@ -315,7 +321,11 @@ export function renderScene(S, image) {
     if (fogOn) {
       const fogs = new Float64Array(nPts);
       for (let k = 0; k < nPts; k++) {
-        fogs[k] = fogAmount(S.fog, (r.d[k] - dMin) / depthRange, Math.min(1, Math.max(0, r.h[k] / (hMax || 1))));
+        const edge01 =
+          S.fog.mode === 'edge-square'
+            ? Math.max(Math.abs(r.x[k]), Math.abs(r.y[k]))
+            : Math.hypot(r.x[k] - S.fog.cx, r.y[k] - S.fog.cy);
+        fogs[k] = fogAmount(S.fog, (r.d[k] - dMin) / depthRange, Math.min(1, Math.max(0, r.h[k] / (hMax || 1))), edge01);
       }
       pieces = dashPolyline(pts, fogs, S.fog, (S.fog.seed * 7919 + runIndex * 104729) >>> 0);
     } else {
