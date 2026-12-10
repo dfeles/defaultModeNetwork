@@ -8,6 +8,7 @@ This repository holds three browser apps that share one React codebase. `pnpm bu
 | --- | --- | --- | --- |
 | Dither | `/dither.html` | `src/apps/dither/` | `pnpm start` |
 | Game of Life | `/game-of-life.html` | `src/apps/game-of-life/` | `pnpm start:gameoflife` |
+| Terrain (3D planes to plotter SVG) | `/terrain.html` | `src/apps/terrain/` | `pnpm start:terrain` |
 | SVG Creator (STL/image to SVG) | `/app.html` | `src/apps/svg-creator/` | `pnpm start:app` |
 | Landing page | `/` | `public/index.html` | (static) |
 
@@ -37,6 +38,17 @@ Cellular automata seeded from an image. Load an image, and its pixels become the
 - **Continuous modes**: a Belousov-Zhabotinsky-style excitable medium and a reaction-diffusion "morphogenesis" mode, each with their own parameters.
 - **Controls**: play/pause, step, speed and cell size, with pan and zoom on the canvas.
 - Main component: `src/apps/game-of-life/GameOfLife.js`.
+
+### Terrain (`src/apps/terrain/`)
+
+Generate 3D landscapes and turn them into pen-plotter SVGs. Run it with `pnpm start:terrain`.
+
+- **Terrain generators**: fbm mountains, ridged ranges, a single peak, volcano/crater, dunes, ripples, sine waves, a flat plane, or your own heightmap image; with seed, height, contrast, edge falloff, domain warp, sea level and terraces. Square or circular domain, optional solid base.
+- **Wireframes**: stack any number of pattern layers: parallel lines, grid, triangle grid, radial spokes, concentric circles, polar grid, spiral, wavy lines and elevation contours. Each layer becomes its own SVG layer (one pen each).
+- **Hidden-line removal**: a software depth buffer hides every line behind the surface.
+- **Fog**: lines fade into increasingly sparse dashes and then disappear, by distance, by low ground (valley mist) or by high ground.
+- **Plotter export**: SVG in millimetres for A5 to A2, Letter, Tabloid or custom paper, with simplification, short-stroke removal, joining and path ordering to cut pen-up travel; stats show drawn length, travel and an estimated plot time.
+- The whole pipeline (`src/apps/terrain/pipeline/`) is plain JavaScript and runs in a Web Worker. Drag the preview to orbit the camera and scroll to zoom.
 
 ### SVG Creator (`src/apps/svg-creator/`)
 

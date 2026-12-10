@@ -13,6 +13,11 @@ const APPS = {
     template: 'public/game-of-life.html',
     filename: 'game-of-life.html',
   },
+  terrain: {
+    entry: 'src/apps/terrain/index.js',
+    template: 'public/terrain.html',
+    filename: 'terrain.html',
+  },
   app: {
     entry: 'src/apps/svg-creator/index.js',
     template: 'public/app.html',
