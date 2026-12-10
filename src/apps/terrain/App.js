@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Dices, Plus, Trash2, RotateCcw, Upload } from 'lucide-react';
+import { Download, Dices, Plus, Trash2, RotateCcw, Upload, Save, FileJson } from 'lucide-react';
 import { DEFAULT_LAYER, DEFAULT_SETTINGS, PRESETS, withDefaults } from './defaults';
 import { TERRAIN_TYPES } from './pipeline/terrain';
 import { PATTERN_TYPES } from './pipeline/patterns';
@@ -8,6 +8,42 @@ import { buildSvg } from './pipeline/svg';
 import { Section, Slider, Select, Toggle, Button } from './controls';
 
 const STORAGE_KEY = 'terrain-plotter-settings';
+const PRESETS_KEY = 'terrain-plotter-presets';
+
+function loadUserPresets() {
+  try {
+    const raw = localStorage.getItem(PRESETS_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.filter((p) => p && typeof p.name === 'string' && p.settings) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function storeUserPresets(list) {
+  try {
+    localStorage.setItem(PRESETS_KEY, JSON.stringify(list));
+  } catch (e) {
+    // storage full or blocked
+  }
+}
+
+// Save a generated file. A page that embeds the app can provide
+// window.__saveFile(filename, text) when plain downloads are blocked
+// (for example inside a sandboxed frame); otherwise use a download link.
+async function saveFile(filename, text, mime) {
+  if (typeof window.__saveFile === 'function') {
+    return window.__saveFile(filename, text);
+  }
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}
 
 const TERRAIN_FIELDS = {
   mountains: ['scale', 'octaves', 'roughness'],
@@ -316,13 +352,52 @@ export default function App() {
       useLayerColors: settings.view.layerColors,
       title: `terrain ${settings.terrain.type} seed ${settings.terrain.seed}`,
     });
-    const blob = new Blob([svg], { type: 'image/svg+xml' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `terrain-${settings.terrain.type}-${settings.terrain.seed}.svg`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveFile(`terrain-${settings.terrain.type}-${settings.terrain.seed}.svg`, svg, 'image/svg+xml').catch((e) =>
+      setError(`Export failed: ${(e && (e.message || e.code)) || e}`)
+    );
+  };
+
+  // User presets.
+  const [userPresets, setUserPresets] = useState(loadUserPresets);
+  const [presetName, setPresetName] = useState('');
+  const [savingPreset, setSavingPreset] = useState(false);
+  const [currentPreset, setCurrentPreset] = useState(null);
+  const presetFileRef = useRef(null);
+
+  const savePreset = () => {
+    const name = presetName.trim();
+    if (!name) return;
+    const entry = { name, settings: JSON.parse(JSON.stringify(settings)) };
+    const list = [...userPresets.filter((p) => p.name !== name), entry];
+    setUserPresets(list);
+    storeUserPresets(list);
+    setCurrentPreset(name);
+    setSavingPreset(false);
+    setPresetName('');
+  };
+  const deletePreset = (name) => {
+    const list = userPresets.filter((p) => p.name !== name);
+    setUserPresets(list);
+    storeUserPresets(list);
+    setCurrentPreset(null);
+  };
+  const exportPresets = () => {
+    const data = JSON.stringify({ app: 'terrain', presets: userPresets.length ? userPresets : [{ name: 'current', settings }] }, null, 2);
+    saveFile('terrain-presets.json', data, 'application/json').catch((e) => setError(`Export failed: ${(e && (e.message || e.code)) || e}`));
+  };
+  const importPresets = async (file) => {
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      const incoming = (Array.isArray(data) ? data : data.presets || []).filter((p) => p && p.name && p.settings);
+      if (!incoming.length) throw new Error('no presets in that file');
+      const names = new Set(incoming.map((p) => p.name));
+      const list = [...userPresets.filter((p) => !names.has(p.name)), ...incoming.map((p) => ({ name: String(p.name), settings: p.settings }))];
+      setUserPresets(list);
+      storeUserPresets(list);
+    } catch (e) {
+      setError(`Could not import presets: ${e.message}`);
+    }
   };
 
   const onImage = async (file) => {
@@ -365,20 +440,97 @@ export default function App() {
         <span className="text-xs text-dither-muted ml-2 hidden md:inline">3D planes to pen-plotter SVG</span>
         <div className="ml-auto flex items-center gap-2">
           <select
-            className="bg-dither-panel border border-dither-border rounded px-2 py-1.5 text-xs text-dither-text"
+            className="bg-dither-panel border border-dither-border rounded px-2 py-1.5 text-xs text-dither-text max-w-[180px]"
             value=""
             onChange={(e) => {
-              const p = PRESETS[Number(e.target.value)];
-              if (p) setSettings(JSON.parse(JSON.stringify(p.settings)));
+              const v = e.target.value;
+              if (v.startsWith('b:')) {
+                const p = PRESETS[Number(v.slice(2))];
+                if (p) setSettings(JSON.parse(JSON.stringify(p.settings)));
+                setCurrentPreset(null);
+              } else if (v.startsWith('u:')) {
+                const p = userPresets[Number(v.slice(2))];
+                if (p) setSettings(withDefaults(JSON.parse(JSON.stringify(p.settings))));
+                if (p) setCurrentPreset(p.name);
+              }
             }}
           >
-            <option value="">Presets…</option>
-            {PRESETS.map((p, i) => (
-              <option key={p.name} value={i}>
-                {p.name}
-              </option>
-            ))}
+            <option value="">{currentPreset ? `Preset: ${currentPreset}` : 'Presets…'}</option>
+            {userPresets.length > 0 && (
+              <optgroup label="My presets">
+                {userPresets.map((p, i) => (
+                  <option key={`u${p.name}`} value={`u:${i}`}>
+                    {p.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label="Built in">
+              {PRESETS.map((p, i) => (
+                <option key={p.name} value={`b:${i}`}>
+                  {p.name}
+                </option>
+              ))}
+            </optgroup>
           </select>
+          {savingPreset ? (
+            <form
+              className="flex items-center gap-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                savePreset();
+              }}
+            >
+              <input
+                autoFocus
+                value={presetName}
+                onChange={(e) => setPresetName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Escape' && setSavingPreset(false)}
+                placeholder="Preset name"
+                className="w-32 bg-dither-panel border border-dither-border-light rounded px-2 py-1.5 text-xs text-dither-text"
+              />
+              <Button primary onClick={savePreset} disabled={!presetName.trim()}>
+                Save
+              </Button>
+              <Button onClick={() => setSavingPreset(false)}>Cancel</Button>
+            </form>
+          ) : (
+            <Button
+              onClick={() => {
+                setPresetName(currentPreset || '');
+                setSavingPreset(true);
+              }}
+              title="Save the current settings as a preset"
+            >
+              <Save size={14} /> Save preset
+            </Button>
+          )}
+          {currentPreset && !savingPreset && (
+            <button
+              type="button"
+              title={`Delete preset "${currentPreset}"`}
+              className="text-dither-muted hover:text-white bg-transparent border-none cursor-pointer p-1"
+              onClick={() => deletePreset(currentPreset)}
+            >
+              <Trash2 size={14} />
+            </button>
+          )}
+          <Button onClick={exportPresets} title="Download your presets as a JSON file">
+            <FileJson size={14} /> Export presets
+          </Button>
+          <Button onClick={() => presetFileRef.current && presetFileRef.current.click()} title="Load presets from a JSON file">
+            <Upload size={14} /> Import
+          </Button>
+          <input
+            ref={presetFileRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => {
+              importPresets(e.target.files[0]);
+              e.target.value = '';
+            }}
+          />
           <Button onClick={() => setSettings(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)))} title="Reset all settings">
             <RotateCcw size={14} /> Reset
           </Button>
