@@ -1928,7 +1928,15 @@ export default function AppDither() {
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragTarget(null); }}
       onDrop={handleDrop}
     >
-      <header className="py-3 px-5 border-b border-dither-border flex-shrink-0 relative">
+      <header className="py-3 px-5 border-b border-dither-border flex-shrink-0 relative flex items-center gap-3">
+        <a
+          href="/"
+          className="text-xl font-semibold leading-none text-dither-muted-mid no-underline hover:text-dither-text transition-colors"
+          title="defaultmodenetwork.cc"
+          aria-label="Back to defaultmodenetwork.cc"
+        >
+          ∀
+        </a>
         <div className="relative inline-block">
           <button
             type="button"
