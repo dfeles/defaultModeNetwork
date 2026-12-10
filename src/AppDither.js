@@ -1931,11 +1931,15 @@ export default function AppDither() {
       <header className="py-3 px-5 border-b border-dither-border flex-shrink-0 relative flex items-center gap-3">
         <a
           href="/"
-          className="text-xl font-semibold leading-none text-dither-muted-mid no-underline hover:text-dither-text transition-colors"
+          className="flex items-center text-white no-underline opacity-100 hover:opacity-70 transition-opacity"
           title="defaultmodenetwork.cc"
           aria-label="Back to defaultmodenetwork.cc"
         >
-          ∀
+          {/* Upside-down A (∀), drawn as thin strokes */}
+          <svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="square" aria-hidden="true">
+            <path d="M1 1 L8 17 L15 1" />
+            <path d="M3.6 7 H12.4" />
+          </svg>
         </a>
         <div className="relative inline-block">
           <button
