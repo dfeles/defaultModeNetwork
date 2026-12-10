@@ -16,7 +16,7 @@ export function HomeLink({ className = '' }) {
       aria-label="Back to defaultmodenetwork.cc"
     >
       {/* Upside-down A (∀), drawn as thin strokes */}
-      <svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="butt" strokeLinejoin="miter" style={{ overflow: 'visible' }} aria-hidden="true">
+      <svg width="11" height="12.5" viewBox="0 0 16 18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="butt" strokeLinejoin="miter" style={{ overflow: 'visible' }} aria-hidden="true">
         <path d="M1 1 L8 17 L15 1" />
         <path d="M3.6 7 H12.4" />
       </svg>
