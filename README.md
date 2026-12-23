@@ -2,13 +2,14 @@
 
 **defaultModeNetwork.cc** is an initiative of open source creative tools, in a world where there is no intellectual property, just a common creative.
 
-This repository holds three browser apps that share one React codebase. `pnpm build` builds all of them, plus the landing page, into one site.
+This repository holds five browser apps that share one React codebase. `pnpm build` builds all of them, plus the landing page, into one site.
 
 | App | Page | Source | Dev command |
 | --- | --- | --- | --- |
 | Dither | `/dither.html` | `src/apps/dither/` | `pnpm start` |
 | Game of Life | `/game-of-life.html` | `src/apps/game-of-life/` | `pnpm start:gameoflife` |
 | Terrain (3D planes to plotter SVG) | `/terrain.html` | `src/apps/terrain/` | `pnpm start:terrain` |
+| Canvas (arrange SVGs for the plotter) | `/canvas.html` | `src/apps/canvas/` | `pnpm start:canvas` |
 | SVG Creator (STL/image to SVG) | `/app.html` | `src/apps/svg-creator/` | `pnpm start:app` |
 | Landing page | `/` | `public/index.html` | (static) |
 
@@ -50,6 +51,17 @@ Generate 3D landscapes and turn them into pen-plotter SVGs. Run it with `pnpm st
 - **Plotter export**: SVG in millimetres for A5 to A2, Letter, Tabloid or custom paper, with simplification, short-stroke removal, joining and path ordering to cut pen-up travel; stats show drawn length, travel and an estimated plot time.
 - The whole pipeline (`src/apps/terrain/pipeline/`) is plain JavaScript and runs in a Web Worker. Drag the preview to orbit the camera and scroll to zoom.
 
+### Canvas (`src/apps/canvas/`)
+
+A small Framer-like canvas for arranging SVGs before plotting. Run it with `pnpm start:canvas`.
+
+- **Import**: drop, paste or pick SVGs, at their real size in millimetres. Every shape becomes an outline, because a pen can't fill. Text has to be converted to outlines first.
+- **Arrange**: move, scale and rotate, with snapping to the paper and to other SVGs. Exact numbers, alignment and paper size are in the sidebar.
+- **Sub paths**: hold ⌘/Ctrl and click to pick one sub path, or drag to pick all in an area. They can be moved, scaled, rotated, deleted or copied out as their own SVG.
+- **Export**: SVG in millimetres, cut off at the paper edge, with one Inkscape layer per colour.
+- **Shortcuts** follow Framer; the keyboard button lists them. Work is saved in the browser (IndexedDB).
+- **Performance**: geometry lives in typed arrays (`engine/geometry.js`), and drawing goes to off-screen buffers in small time slices (`engine/renderer.js`), so pan, zoom and drag stay smooth with large files.
+
 ### SVG Creator (`src/apps/svg-creator/`)
 
 The original Default Mode Network project: convert STL meshes or images to SVG.
@@ -72,6 +84,7 @@ pnpm install
 ```bash
 pnpm start              # Dither at http://localhost:3000
 pnpm start:gameoflife   # Game of Life
+pnpm start:canvas       # Canvas
 pnpm start:app          # SVG Creator
 ```
 
@@ -84,7 +97,7 @@ pnpm run build          # every app + landing page -> build/
 npx serve build         # try the production build locally
 ```
 
-`APP_NAME=<dither|gameoflife|app> pnpm exec craco build` builds a single app instead. Set `OUTPUT_DIR` to write the JavaScript bundle and HTML to another folder.
+`APP_NAME=<dither|gameoflife|terrain|canvas|app> pnpm exec craco build` builds a single app instead. Set `OUTPUT_DIR` to write the JavaScript bundle and HTML to another folder.
 
 ## Deployment
 

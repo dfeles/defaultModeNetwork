@@ -28,6 +28,7 @@
     "start:app": "APP_NAME=app craco start",
     "start:gameoflife": "APP_NAME=gameoflife craco start",
     "start:terrain": "APP_NAME=terrain craco start",
+    "start:canvas": "APP_NAME=canvas craco start",
     "build": "APP_NAME=all craco build",
     "test": "craco test",
     "eject": "react-scripts eject"

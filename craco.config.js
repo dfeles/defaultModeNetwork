@@ -18,6 +18,11 @@ const APPS = {
     template: 'public/terrain.html',
     filename: 'terrain.html',
   },
+  canvas: {
+    entry: 'src/apps/canvas/index.js',
+    template: 'public/canvas.html',
+    filename: 'canvas.html',
+  },
   app: {
     entry: 'src/apps/svg-creator/index.js',
     template: 'public/app.html',
