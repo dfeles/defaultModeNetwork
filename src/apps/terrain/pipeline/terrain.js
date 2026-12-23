@@ -19,8 +19,24 @@ export const TERRAIN_TYPES = [
   { id: 'ripples', label: 'Ripples' },
   { id: 'waves', label: 'Sine waves' },
   { id: 'flat', label: 'Flat plane' },
+  { id: 'blackhole', label: 'Space: black hole' },
+  { id: 'wells', label: 'Space: gravity wells' },
+  { id: 'galaxy', label: 'Space: spiral galaxy' },
+  { id: 'gwaves', label: 'Space: gravitational waves' },
+  { id: 'city', label: 'City (megacity)' },
+  { id: 'real', label: 'Real place (elevation data)' },
   { id: 'image', label: 'Heightmap image' },
 ];
+
+// Small seeded random generator for placing bodies.
+function mulberry32(a) {
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 function sampleImage(img, x, y) {
   // x, y in [-1, 1] → bilinear sample of the grayscale image (0..1).
@@ -44,6 +60,18 @@ export function makeHeightFunction(t, image) {
   const s = t.scale;
   const ox = t.offsetX;
   const oy = t.offsetY;
+
+  // Bodies for the gravity-wells field: positions and masses from the seed.
+  const bodies = [];
+  if (t.type === 'wells') {
+    const rnd = mulberry32((t.seed | 0) * 9973 + 17);
+    const count = Math.max(1, Math.min(12, Math.round(t.bodies || 3)));
+    for (let b = 0; b < count; b++) {
+      const a = rnd() * Math.PI * 2;
+      const r = count === 1 ? 0 : 0.15 + rnd() * 0.6;
+      bodies.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, m: 0.35 + rnd() * 0.65 });
+    }
+  }
 
   const base = (x, y) => {
     const nx = x * s + ox;
@@ -90,9 +118,60 @@ export function makeHeightFunction(t, image) {
         const warp = fbm(noise, nx, ny, 3, 0.5) * t.detail;
         return Math.sin((u + warp) * t.frequency * Math.PI) * Math.cos(v * t.frequency * 0.5 * Math.PI) * 0.5 + 0.5;
       }
+      case 'blackhole': {
+        // Flamm's paraboloid: the embedding of a Schwarzschild black hole's
+        // space, a funnel that narrows to the event horizon. An optional
+        // spiral ripple stands for an accretion disk.
+        const dx = x - t.centerX;
+        const dy = y - t.centerY;
+        const rs = Math.max(0.02, t.width * 0.25);
+        const r = Math.hypot(dx, dy);
+        if (r <= rs) return 0;
+        let h = 2 * Math.sqrt(rs * (r - rs));
+        if (t.detail > 0) {
+          const th = Math.atan2(dy, dx);
+          const disk = Math.sin(t.frequency * Math.PI * 2 * (r - rs) - 2 * th) * Math.exp(-(r - rs) * 2.5);
+          h += disk * t.detail * 0.25;
+        }
+        return h;
+      }
+      case 'wells': {
+        // Rubber-sheet picture of gravity: one softened 1/r well per body.
+        const soft = Math.max(0.01, t.width * 0.12);
+        let pot = 0;
+        for (const b of bodies) pot += (b.m * soft) / Math.hypot(x - b.x, y - b.y, soft);
+        return Math.exp(-pot * 1.5);
+      }
+      case 'galaxy': {
+        const dx = (x - t.centerX) / Math.max(0.05, t.width);
+        const dy = (y - t.centerY) / Math.max(0.05, t.width);
+        const r = Math.hypot(dx, dy);
+        const th = Math.atan2(dy, dx);
+        // Logarithmic spiral arms around a bright bulge.
+        const arms = Math.max(1, Math.round(t.arms));
+        const wave = Math.cos(arms * (th - t.twist * Math.log(r + 0.05)));
+        const armMask = Math.pow(0.5 + 0.5 * wave, 2);
+        const disk = Math.exp(-r * 1.2) * (0.1 + 0.9 * armMask);
+        const bulge = Math.exp(-Math.pow(r / 0.15, 2)) * 0.45;
+        const dust = t.detail > 0 ? fbm(noise, nx, ny, t.octaves, t.roughness) * t.detail * 0.3 * Math.exp(-r) : 0;
+        return disk + bulge + dust;
+      }
+      case 'gwaves': {
+        // Spiral ripples from an orbiting pair (m-armed, quadrupole by default).
+        const dx = x - t.centerX;
+        const dy = y - t.centerY;
+        const r = Math.hypot(dx, dy);
+        const th = Math.atan2(dy, dx);
+        const arms = Math.max(1, Math.round(t.arms));
+        const warp = t.detail > 0 ? fbm(noise, nx, ny, 3, 0.5) * t.detail * 0.3 : 0;
+        const wave = Math.cos((r + warp) * t.frequency * Math.PI * 2 - arms * th);
+        return 0.5 + 0.5 * wave * Math.exp(-r * t.damping) * Math.min(1, r * 6);
+      }
       case 'flat':
+      case 'city':
         return 0;
       case 'image':
+      case 'real':
         return image ? sampleImage(image, x, y) : 0;
       default:
         return 0;

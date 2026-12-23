@@ -8,6 +8,8 @@ import { makeCamera } from './camera';
 import { createDepthBuffer, rasterTriangle, isVisible } from './zbuffer';
 import { fogAmount, dashPolyline } from './fog';
 import { simplify, clipToRect, orderPaths, polylineLength } from './optimize';
+import { applyLight } from './light';
+import { generateCity, CITY_GROUPS } from './city';
 
 export const PAGE_SIZES = {
   A5: [148, 210],
@@ -82,6 +84,24 @@ export function renderScene(S, image) {
     }
   }
 
+  // City: boxes standing on the (flat) ground.
+  let city = null;
+  if (S.terrain.type === 'city') {
+    city = generateCity(S.terrain, hs, shape === 'circle');
+    city.proj = city.quads.map((q) => {
+      const corners = [];
+      for (const [x, y, z] of q) {
+        const out = [0, 0, 0];
+        if (!cam.project(x, y, z, out)) return null;
+        grow(out[0], out[1]);
+        if (out[2] < dMin) dMin = out[2];
+        if (out[2] > dMax) dMax = out[2];
+        corners.push(out);
+      }
+      return corners;
+    });
+  }
+
   // Skirt (the sides of the block) when the base is on.
   const skirt = [];
   const boundary = boundaryCurves(shape, cell)[0];
@@ -144,6 +164,13 @@ export function renderScene(S, image) {
         tri(k11, k01, k10);
       }
     }
+    if (city) {
+      for (const Q of city.proj) {
+        if (!Q) continue;
+        rasterTriangle(zbuf, Q[0], Q[1], Q[2], perspective, null);
+        rasterTriangle(zbuf, Q[0], Q[2], Q[3], perspective, null);
+      }
+    }
     for (let s = 0; s + 1 < skirt.length; s++) {
       const q0 = skirt[s];
       const q1 = skirt[s + 1];
@@ -198,6 +225,28 @@ export function renderScene(S, image) {
         for (let s = 0; s <= steps; s++) pts.push([p[0], top + ((baseY - top) * s) / steps, p[1]]);
         curves.push({ layer: id, kind: 'world', pts });
       }
+    }
+  }
+  if (city) {
+    const groups = new Set(city.curves.map((c) => c.group));
+    for (const g of CITY_GROUPS) {
+      if (!groups.has(g.id)) continue;
+      layerDefs.push({ id: g.id, name: `${layerDefs.length + 1} - ${g.name}`, color: S.outline.color });
+    }
+    // Straight segments are only tested for occlusion at their points, so
+    // split them finely.
+    for (const c of city.curves) {
+      const pts = [c.pts[0]];
+      for (let k = 1; k < c.pts.length; k++) {
+        const a = c.pts[k - 1];
+        const b = c.pts[k];
+        const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / ds));
+        for (let q = 1; q <= steps; q++) {
+          const u = q / steps;
+          pts.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]);
+        }
+      }
+      curves.push({ layer: c.group, kind: 'world', pts });
     }
   }
   timings.curves = now() - t;
@@ -338,6 +387,11 @@ export function renderScene(S, image) {
   }
   timings.fog = now() - t;
 
+  // Light: split into colours and bend each one.
+  t = now();
+  const lit = applyLight(layerDefs, perLayer, S.light, [pw, ph], (p) => clipToRect(p, rect));
+  timings.light = now() - t;
+
   // Optimise for the plotter.
   t = now();
   const O = S.optimize;
@@ -347,8 +401,8 @@ export function renderScene(S, image) {
   let pointCount = 0;
   const travel = [];
   let pen = [0, 0];
-  const layers = layerDefs.map((def) => {
-    let paths = perLayer.get(def.id) || [];
+  const layers = lit.layerDefs.map((def) => {
+    let paths = lit.perLayer.get(def.id) || [];
     paths = paths.map((p) => simplify(p, O.simplify)).filter((p) => p.length >= 4 && polylineLength(p) >= O.minLength);
     let layerTravel = [];
     if (O.sort) {

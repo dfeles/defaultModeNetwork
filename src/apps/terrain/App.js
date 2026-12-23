@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Dices, Plus, Trash2, RotateCcw, Upload, Save, FileJson } from 'lucide-react';
+import { Download, Dices, Plus, Trash2, RotateCcw, Upload, Save, FileJson, Search, MapPin } from 'lucide-react';
 import { DEFAULT_LAYER, DEFAULT_SETTINGS, PRESETS, withDefaults } from './defaults';
 import { TERRAIN_TYPES } from './pipeline/terrain';
 import { PATTERN_TYPES } from './pipeline/patterns';
 import { PAGE_SIZES } from './pipeline/render';
 import { buildSvg } from './pipeline/svg';
+import { LIGHT_MODES, LIGHT_PALETTES, lightColors } from './pipeline/light';
 import { Section, Slider, Select, Toggle, Button } from './controls';
 import AppHeader from '../../shared/ui/AppHeader';
 import { downloadText } from '../../shared/lib/download';
+import { fetchElevation, searchPlaces, trueScaleHeight, EXAMPLE_PLACES, ELEVATION_CREDIT } from './realElevation';
 
 const STORAGE_KEY = 'terrain-plotter-settings';
 const PRESETS_KEY = 'terrain-plotter-presets';
@@ -49,8 +51,14 @@ const TERRAIN_FIELDS = {
   dunes: ['angle', 'frequency', 'detail', 'scale'],
   ripples: ['centerX', 'centerY', 'frequency', 'damping', 'detail', 'scale'],
   waves: ['angle', 'frequency', 'detail', 'scale'],
+  blackhole: ['centerX', 'centerY', 'width', 'detail', 'frequency'],
+  wells: ['bodies', 'width'],
+  galaxy: ['centerX', 'centerY', 'width', 'arms', 'twist', 'detail', 'scale', 'octaves', 'roughness'],
+  gwaves: ['centerX', 'centerY', 'arms', 'frequency', 'damping', 'detail', 'scale'],
+  city: ['cityBlocks', 'cityStreets', 'cityDensity', 'citySkyline', 'cityDowntown', 'cityMega', 'cityHighways', 'cityFloors', 'cityWindows', 'cityOrganic'],
   flat: [],
   image: [],
+  real: [],
 };
 
 const TERRAIN_FIELD_DEFS = {
@@ -67,6 +75,19 @@ const TERRAIN_FIELD_DEFS = {
   angle: ['Angle', -180, 180, 1],
   frequency: ['Frequency', 0.5, 20, 0.1],
   damping: ['Damping', 0, 5, 0.01],
+  bodies: ['Bodies', 1, 12, 1],
+  arms: ['Arms', 1, 8, 1],
+  twist: ['Twist', -6, 6, 0.01],
+  cityBlocks: ['Blocks across', 3, 40, 1],
+  cityStreets: ['Street width', 0.03, 0.5, 0.01],
+  cityDensity: ['Density', 0, 1, 0.01],
+  citySkyline: ['Height variety', 0, 1.5, 0.01],
+  cityDowntown: ['Districts', 0, 1, 0.01],
+  cityMega: ['Megastructures', 0, 1, 0.01],
+  cityHighways: ['Highways', 0, 10, 1],
+  cityFloors: ['Floor detail', 0, 1, 0.01],
+  cityWindows: ['Window lines', 0, 1, 0.01],
+  cityOrganic: ['Organic', 0, 1, 0.01],
 };
 
 const PATTERN_FIELDS = {
@@ -262,6 +283,8 @@ export default function App() {
   const inFlight = useRef(false);
   const reqId = useRef(0);
   const fileRef = useRef(null);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   // Worker setup.
   useEffect(() => {
@@ -346,9 +369,16 @@ export default function App() {
     const svg = buildSvg(result, {
       penWidth: settings.page.penWidth,
       useLayerColors: settings.view.layerColors,
-      title: `terrain ${settings.terrain.type} seed ${settings.terrain.seed}`,
+      title:
+        settings.terrain.type === 'real'
+          ? `terrain ${settings.terrain.realPlace} (${settings.terrain.realLat}, ${settings.terrain.realLon}), ${settings.terrain.realSize} km`
+          : `terrain ${settings.terrain.type} seed ${settings.terrain.seed}`,
     });
-    saveFile(`terrain-${settings.terrain.type}-${settings.terrain.seed}.svg`, svg, 'image/svg+xml').catch((e) =>
+    const slug =
+      settings.terrain.type === 'real'
+        ? `real-${String(settings.terrain.realPlace || 'place').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
+        : `${settings.terrain.type}-${settings.terrain.seed}`;
+    saveFile(`terrain-${slug}.svg`, svg, 'image/svg+xml').catch((e) =>
       setError(`Export failed: ${(e && (e.message || e.code)) || e}`)
     );
   };
@@ -405,6 +435,76 @@ export default function App() {
       setSettings((s) => ({ ...s, terrain: { ...s.terrain, type: 'image' } }));
     } catch (e) {
       setError(`Could not read image: ${e.message}`);
+    }
+  };
+
+  // Real place: fetch elevation whenever the place or area changes.
+  const [realInfo, setRealInfo] = useState(null);
+  const [realStatus, setRealStatus] = useState('idle');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState(null);
+  const [searching, setSearching] = useState(false);
+  const fitHeightOnLoad = useRef(false);
+  const { type: terrainType, realLat, realLon, realSize } = settings.terrain;
+  useEffect(() => {
+    if (terrainType !== 'real') return undefined;
+    let cancelled = false;
+    setRealStatus('loading');
+    const t = setTimeout(async () => {
+      try {
+        const info = await fetchElevation({ lat: realLat, lon: realLon, sizeKm: realSize });
+        if (cancelled) return;
+        const { data, width, height } = info;
+        workerRef.current.postMessage({ type: 'image', key: 'real', image: { data, width, height } });
+        setRealInfo(info);
+        setRealStatus('idle');
+        requestRender(settingsRef.current);
+        if (fitHeightOnLoad.current) {
+          fitHeightOnLoad.current = false;
+          const h = Math.max(0.02, Math.min(1.5, Math.round(trueScaleHeight(info) * 100) / 100));
+          setSettings((s) => ({ ...s, terrain: { ...s.terrain, height: h } }));
+        }
+      } catch (e) {
+        if (cancelled) return;
+        setRealStatus('error');
+        setError(`Could not load elevation: ${e.message}`);
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [terrainType, realLat, realLon, realSize, requestRender]);
+
+  const goToPlace = (place) => {
+    fitHeightOnLoad.current = true;
+    setSearchResults(null);
+    setSettings((s) => ({
+      ...s,
+      terrain: {
+        ...s.terrain,
+        type: 'real',
+        realLat: Math.round(place.lat * 1e5) / 1e5,
+        realLon: Math.round(place.lon * 1e5) / 1e5,
+        realSize: place.size || s.terrain.realSize,
+        realPlace: place.short || place.name,
+        contrast: 1,
+        falloff: 0,
+        warp: 0,
+      },
+    }));
+  };
+  const runSearch = async () => {
+    const q = searchQuery.trim();
+    if (!q) return;
+    setSearching(true);
+    try {
+      const list = await searchPlaces(q);
+      setSearchResults(list);
+    } catch (e) {
+      setError(`Place search failed: ${e.message}`);
+    } finally {
+      setSearching(false);
     }
   };
 
@@ -525,6 +625,90 @@ export default function App() {
         <aside className="w-[340px] flex-shrink-0 border-r border-dither-border overflow-y-auto">
           <Section title="Terrain">
             <Select label="Generator" value={T.type} options={TERRAIN_TYPES} onChange={set('terrain', 'type')} />
+            {T.type === 'real' && (
+              <div className="flex flex-col gap-2">
+                <form
+                  className="flex items-center gap-1.5"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    runSearch();
+                  }}
+                >
+                  <input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search a place, e.g. Dolomites"
+                    className="flex-1 min-w-0 bg-dither-panel border border-dither-border-light rounded px-2 py-1.5 text-xs text-dither-text"
+                  />
+                  <Button onClick={runSearch} disabled={searching || !searchQuery.trim()} title="Find this place">
+                    <Search size={14} /> {searching ? '…' : 'Find'}
+                  </Button>
+                </form>
+                {searchResults && (
+                  <div className="flex flex-col border border-dither-border rounded max-h-48 overflow-y-auto">
+                    {searchResults.length === 0 && <span className="px-2 py-1.5 text-xs text-dither-muted">No places found</span>}
+                    {searchResults.map((p, i) => (
+                      <button
+                        key={`${p.lat},${p.lon},${i}`}
+                        type="button"
+                        className="text-left px-2 py-1.5 text-xs text-dither-muted-light hover:text-white hover:bg-white/5 bg-transparent border-none cursor-pointer"
+                        onClick={() => goToPlace(p)}
+                        title={p.name}
+                      >
+                        <span className="text-dither-text">{p.short}</span>
+                        <span className="block truncate text-[11px] text-dither-muted">{p.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <Select
+                  label="Examples"
+                  value=""
+                  options={[{ id: '', label: 'Pick a place…' }, ...EXAMPLE_PLACES.map((p, i) => ({ id: String(i), label: p.name }))]}
+                  onChange={(v) => v !== '' && goToPlace({ ...EXAMPLE_PLACES[Number(v)], short: EXAMPLE_PLACES[Number(v)].name })}
+                />
+                <div className="flex items-center gap-1.5 text-xs text-dither-muted-mid">
+                  <MapPin size={13} className="flex-shrink-0" />
+                  <span className="truncate text-dither-text">{T.realPlace || 'Custom location'}</span>
+                  {realStatus === 'loading' && <span className="text-dither-muted">loading…</span>}
+                </div>
+                <div className="grid grid-cols-[96px_1fr_1fr] items-center gap-2 text-xs text-dither-muted-mid">
+                  <span>Lat / Lon</span>
+                  {['realLat', 'realLon'].map((k) => (
+                    <input
+                      key={k}
+                      type="number"
+                      step="0.001"
+                      value={T[k]}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        if (Number.isNaN(v)) return;
+                        const lim = k === 'realLat' ? 84 : 180;
+                        setSettings((s) => ({ ...s, terrain: { ...s.terrain, [k]: Math.max(-lim, Math.min(lim, v)), realPlace: 'Custom location' } }));
+                      }}
+                      className="w-full bg-dither-panel border border-dither-border rounded px-1 py-0.5 text-right text-dither-text text-xs"
+                    />
+                  ))}
+                </div>
+                <Slider label="Area (km)" value={T.realSize} min={0.5} max={200} step={0.5} onChange={set('terrain', 'realSize')} hint="Width of the square area around the point" />
+                {realInfo && (
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-dither-muted">
+                    <span>
+                      {Math.round(realInfo.minM).toLocaleString()} to {Math.round(realInfo.maxM).toLocaleString()} m, ~{Math.round(realInfo.metresPerPixel)} m/px
+                    </span>
+                    <button
+                      type="button"
+                      className="text-dither-muted-light hover:text-white bg-transparent border border-dither-border rounded px-1.5 py-0.5 cursor-pointer text-[11px]"
+                      title="Set Height so the relief has its real proportions"
+                      onClick={() => set('terrain', 'height')(Math.max(0.02, Math.min(1.5, Math.round(trueScaleHeight(realInfo) * 100) / 100)))}
+                    >
+                      True scale
+                    </button>
+                  </div>
+                )}
+                <p className="text-[10px] text-dither-muted leading-snug">{ELEVATION_CREDIT}</p>
+              </div>
+            )}
             {T.type === 'image' && (
               <div className="flex items-center gap-2">
                 <Button onClick={() => fileRef.current && fileRef.current.click()}>
@@ -534,7 +718,7 @@ export default function App() {
                 <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onImage(e.target.files[0])} />
               </div>
             )}
-            {T.type !== 'image' && T.type !== 'flat' && (
+            {!['image', 'flat', 'real', 'blackhole'].includes(T.type) && (
               <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
                 <Slider label="Seed" value={T.seed} min={0} max={999} step={1} onChange={set('terrain', 'seed')} />
                 <button
@@ -551,6 +735,12 @@ export default function App() {
               const [label, min, max, step] = TERRAIN_FIELD_DEFS[f];
               return <Slider key={f} label={label} value={T[f]} min={min} max={max} step={step} onChange={set('terrain', f)} />;
             })}
+            {T.type === 'city' && (
+              <>
+                <Toggle label="Draw street lines on the ground" value={T.cityRoadLines} onChange={set('terrain', 'cityRoadLines')} />
+                <p className="text-[11px] text-dither-muted leading-snug">Buildings, floors, windows and highways each export as their own pen layer. Their colour is the outline colour. Raise Occlusion px for crisper hidden lines.</p>
+              </>
+            )}
             <Slider label="Height" value={T.height} min={0} max={1.5} onChange={set('terrain', 'height')} />
             <Slider label="Contrast" value={T.contrast} min={0.3} max={3} onChange={set('terrain', 'contrast')} hint="Power curve: >1 makes peaks sharper and valleys flatter" />
             <Slider label="Edge falloff" value={T.falloff} min={0} max={1} onChange={set('terrain', 'falloff')} hint="Lower the terrain towards its edges (island look)" />
@@ -677,6 +867,70 @@ export default function App() {
               <Slider label="Occlusion px" value={settings.hidden.quality} min={400} max={3000} step={50} onChange={set('hidden', 'quality')} hint="Resolution of the depth buffer used to hide lines" />
             )}
             <p className="text-[11px] text-dither-muted">Drag the preview to orbit, scroll to zoom.</p>
+          </Section>
+
+          <Section title="Light">
+            <Select label="Effect" value={settings.light.mode} options={LIGHT_MODES} onChange={set('light', 'mode')} />
+            {settings.light.mode !== 'none' && (
+              <>
+                <Slider label="Colours" value={settings.light.colors} min={1} max={12} step={1} onChange={set('light', 'colors')} hint="Each colour is its own SVG layer, one pen each" />
+                <Select label="Palette" value={settings.light.palette} options={LIGHT_PALETTES} onChange={set('light', 'palette')} />
+                {settings.light.palette === 'gradient' && (
+                  <div className="grid grid-cols-[96px_auto_auto_1fr] items-center gap-2 text-xs text-dither-muted-mid">
+                    <span>From / to</span>
+                    <input type="color" value={settings.light.colorA} onChange={(e) => set('light', 'colorA')(e.target.value)} className="w-6 h-6 bg-transparent border-none p-0 cursor-pointer" />
+                    <input type="color" value={settings.light.colorB} onChange={(e) => set('light', 'colorB')(e.target.value)} className="w-6 h-6 bg-transparent border-none p-0 cursor-pointer" />
+                  </div>
+                )}
+                {settings.light.palette !== 'layer' && (
+                  <div className="flex flex-wrap gap-1">
+                    {lightColors(settings.light, '#111111').map((c, i) => (
+                      <span key={i} title={c.name} className="w-4 h-4 rounded-sm border border-white/10" style={{ background: c.color }} />
+                    ))}
+                  </div>
+                )}
+                <Slider
+                  label={{ prism: 'Spread (mm)', lens: 'Spread (%)', ripple: 'Bend (mm)', gravlens: 'Einstein r. (mm)' }[settings.light.mode]}
+                  value={settings.light.amount}
+                  min={0}
+                  max={settings.light.mode === 'gravlens' ? 80 : 10}
+                  step={0.05}
+                  onChange={set('light', 'amount')}
+                  hint={{
+                    prism: 'Distance between the outermost colours',
+                    lens: 'Difference in scale between the outermost colours',
+                    ripple: 'How far the ripples push the lines',
+                    gravlens: 'Radius of the Einstein ring: lines near it are bent the most',
+                  }[settings.light.mode]}
+                />
+                {(settings.light.mode === 'ripple' || settings.light.mode === 'gravlens' || settings.light.mode === 'lens') && (
+                  <Slider label="Dispersion" value={settings.light.dispersion} min={0} max={1} onChange={set('light', 'dispersion')} hint="How differently each colour is bent" />
+                )}
+                {(settings.light.mode === 'prism' || settings.light.mode === 'ripple') && (
+                  <Slider label="Angle" value={settings.light.angle} min={-180} max={180} step={1} onChange={set('light', 'angle')} />
+                )}
+                {settings.light.mode === 'ripple' && (
+                  <Slider label="Ripple period" value={settings.light.period} min={2} max={80} step={0.5} onChange={set('light', 'period')} hint="Distance between ripples, in mm" />
+                )}
+                {settings.light.mode === 'lens' && (
+                  <Slider label="Barrel" value={settings.light.barrel} min={-0.5} max={0.5} onChange={set('light', 'barrel')} hint="Bulge (positive) or pinch (negative) towards the edges" />
+                )}
+                {settings.light.mode === 'gravlens' && (
+                  <>
+                    <Slider label="Shadow" value={settings.light.shadow} min={0} max={1.5} onChange={set('light', 'shadow')} hint="Empty disc in the middle, as a fraction of the Einstein radius" />
+                    <Toggle label="Draw the inner (flipped) image" value={settings.light.innerImage} onChange={set('light', 'innerImage')} />
+                  </>
+                )}
+                {(settings.light.mode === 'lens' || settings.light.mode === 'gravlens' || settings.light.mode === 'ripple') && (
+                  <CenterPad
+                    cx={settings.light.cx}
+                    cy={settings.light.cy}
+                    shape="square"
+                    onChange={(x, y) => setSettings((s) => ({ ...s, light: { ...s.light, cx: x, cy: y } }))}
+                  />
+                )}
+              </>
+            )}
           </Section>
 
           <Section title="Fog">
