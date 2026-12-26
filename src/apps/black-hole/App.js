@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Image as ImageIcon, Pause, Play, RotateCcw } from 'lucide-react';
+import { Dices, Download, Image as ImageIcon, Pause, Play, RotateCcw } from 'lucide-react';
 import AppHeader from '../../shared/ui/AppHeader';
 import Slider from '../../shared/ui/Slider';
 import { Button, IconButton, Section, Segmented, Select, Toggle } from '../../shared/ui/controls';
 import { downloadBlob, downloadText } from '../../shared/lib/download';
 import { buildDots, measureView, seedCount } from './dots';
 import { createRenderer } from './renderer';
+import { MIXES, randomInks, resampleInks } from './mix';
 import { buildSvg } from './exportSvg';
 import {
   DEFAULTS, MAX_COLORS, PAPERS, clean, loadSettings, paperColor, paperSize, shiftInks, storeSettings, viewOf,
@@ -14,6 +15,10 @@ import {
 const PAD = 24;
 const TIME_RATE = 20; // simulated time (in M) per second at speed 1
 const START_TIME = 400;
+
+const hasDefaultInks = (s) => s.inks.join() === shiftInks(s.colors, s.dark).join();
+// Keep the current palette when the number of pens changes.
+const withPens = (s, n) => (s.colors === 1 || n === 1 || hasDefaultInks(s) ? shiftInks(n, s.dark) : resampleInks(s.inks, n));
 
 export default function App() {
   const [settings, setSettings] = useState(loadSettings);
@@ -181,6 +186,7 @@ export default function App() {
     set((s) => ({ tilt: s.tilt - dy * 0.2, roll: s.roll - dx * 0.1 }));
   };
 
+  const mix = MIXES.find((m) => m.id === settings.mix);
   const fileName = (ext) => `black-hole-${Math.round(settings.tilt)}deg.${ext}`;
   const exportSvg = () => {
     const sim = simRef.current;
@@ -239,7 +245,14 @@ export default function App() {
             {slider('trail', 'Trail', 0, 60, 0.5)}
             {slider('scatter', 'Scatter', 0, 1, 0.01)}
           </Section>
-          <Section title="Pens">
+          <Section
+            title="Pens"
+            actions={(
+              <IconButton title="Random inks" onClick={() => set((s) => ({ inks: randomInks(s.colors, s.dark) }))}>
+                <Dices size={13} />
+              </IconButton>
+            )}
+          >
             {slider('pen', 'Width', 0.1, 1.5, 0.05, ' mm')}
             <Slider
               label="Colours"
@@ -249,7 +262,7 @@ export default function App() {
               defaultValue={1}
               onChange={(v) => {
                 const colors = Math.max(1, Math.min(MAX_COLORS, Math.round(v)));
-                set((s) => ({ colors, inks: shiftInks(colors, s.dark) }));
+                set((s) => ({ colors, inks: withPens(s, colors) }));
               }}
             />
             <div className="flex flex-wrap gap-1.5">
@@ -265,6 +278,14 @@ export default function App() {
                 />
               ))}
             </div>
+            <Select
+              label="Mix"
+              value={settings.mix}
+              // A mix needs at least two pens to show.
+              onChange={(mix) => set((s) => (s.colors > 1 ? { mix } : { mix, colors: 4, inks: withPens(s, 4) }))}
+              options={MIXES.map((m) => ({ value: m.id, label: m.label }))}
+            />
+            {!mix.random && settings.colors > 1 && slider('blend', 'Blend', 0, 1, 0.01)}
           </Section>
           <Section title="Paper">
             <Select
@@ -279,7 +300,7 @@ export default function App() {
             />
             <Segmented
               value={settings.dark}
-              onChange={(dark) => set((s) => ({ dark, inks: shiftInks(s.colors, dark) }))}
+              onChange={(dark) => set((s) => ({ dark, inks: hasDefaultInks(s) ? shiftInks(s.colors, dark) : s.inks }))}
               options={[{ value: true, label: 'Black' }, { value: false, label: 'White' }]}
             />
           </Section>

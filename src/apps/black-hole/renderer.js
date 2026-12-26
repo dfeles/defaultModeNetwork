@@ -1,4 +1,5 @@
 import { R_IN, R_MAX, TABLE_G, TABLE_R, B_CRIT, lensTable } from './physics';
+import { PICK_PEN_GLSL, spiralTurn } from './mix';
 import { MIN_ON_RING, photonRing, ringState } from './dots';
 
 const SEGMENTS = 8;
@@ -24,7 +25,7 @@ out float radius;
 out float show;
 
 const float PI = 3.14159265359;
-
+${PICK_PEN_GLSL}
 float impact(float r, float g) {
   float x = clamp(log(r / ${R_IN.toFixed(1)}) / ${Math.log(R_MAX / R_IN).toFixed(8)}, 0.0, 0.99999) * ${(TABLE_R - 1).toFixed(1)};
   float y = clamp(g / (2.0 * PI), 0.0, 0.999999) * ${(TABLE_G - 1).toFixed(1)};
@@ -84,7 +85,7 @@ void main() {
   if (!strokes && order < 0.5 && sf * 2.0 * PI * r / more.x < ${MIN_ON_RING.toFixed(1)}) return;
 
   float band = (log(z) - zRange.x) / max(1e-4, zRange.y - zRange.x);
-  ink = inks[int(clamp(floor(band * colors), 0.0, colors - 1.0))];
+  ink = inks[pickPen(seed.x, r, phi, band, min(1.0, light), toPixels(p.xy) / viewport * 2.0, jitter, colors)];
   radius = 0.5 * size * min(1.0, t);
 
   if (!strokes) {
@@ -240,8 +241,10 @@ export function createRenderer(canvas) {
     const f = {
       cosT: view.cosT, sinT: view.sinT, contrast: view.contrast, scatter: view.scatter, trail: view.trail,
       colors: view.colors, peak: m.peak, sigma: m.sigma, gap: m.gap,
+      blend: view.blend, turn: spiralTurn(time), rOut: dots.rOut,
     };
     Object.keys(f).forEach((k) => gl.uniform1f(main.u(k), f[k]));
+    gl.uniform1i(main.u('mixMode'), view.mix);
     gl.uniform2f(main.u('zRange'), m.zLo, m.zHi);
     gl.bindVertexArray(vaos[strokes ? 1 : 0]);
     for (let order = 1; order >= 0; order--) {

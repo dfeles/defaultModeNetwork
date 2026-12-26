@@ -1,3 +1,5 @@
+import { MIXES, mixIndex } from './mix';
+
 const STORAGE_KEY = 'black-hole-settings';
 
 export const DEFAULTS = {
@@ -16,6 +18,8 @@ export const DEFAULTS = {
   portrait: false,
   dark: true,
   colors: 1,
+  mix: 'shift',
+  blend: 1,
   inks: ['#e9e4d4'],
 };
 
@@ -54,7 +58,7 @@ export function shiftInks(n, dark) {
 
 const NUMBERS = {
   tilt: [0, 89], roll: [-180, 180], zoom: [0.4, 12], rOut: [15, 200], speed: [0, 5], amount: [2000, 200000],
-  pen: [0.1, 1.5], contrast: [0.2, 2], scatter: [0, 1], trail: [0, 60], colors: [1, MAX_COLORS],
+  pen: [0.1, 1.5], contrast: [0.2, 2], scatter: [0, 1], trail: [0, 60], colors: [1, MAX_COLORS], blend: [0, 1],
 };
 
 export function clean(raw) {
@@ -63,6 +67,7 @@ export function clean(raw) {
     s[k] = Number.isFinite(s[k]) ? Math.max(lo, Math.min(hi, s[k])) : DEFAULTS[k];
   });
   s.colors = Math.round(s.colors);
+  if (!MIXES.some((m) => m.id === s.mix)) s.mix = DEFAULTS.mix;
   if (!PAPERS[s.paper]) s.paper = DEFAULTS.paper;
   const valid = Array.isArray(s.inks) && s.inks.length === s.colors && s.inks.every((c) => /^#[0-9a-f]{6}$/i.test(c));
   if (!valid) s.inks = shiftInks(s.colors, s.dark);
@@ -104,6 +109,8 @@ export function viewOf(s) {
     // Longer strokes cover more paper each, so draw fewer of them.
     amount: s.amount / (1 + s.trail / 2),
     colors: s.colors,
+    mix: mixIndex(s.mix),
+    blend: s.blend,
     ring: s.ring,
     ringGap: (s.pen * 2.4) / mmPerM,
   };

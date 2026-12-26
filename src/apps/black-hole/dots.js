@@ -5,6 +5,7 @@
 // numbers (its ring's and its own, both golden-ratio sequences). Showing only
 // ranks below a limit thins rings and dots evenly, so brightness can be drawn
 // as dot density without clumps or flicker.
+import { pickPen, spiralTurn } from './mix';
 import { R_IN, FLUX_PEAK, diskFlux, impact, omega, project, redshift } from './physics';
 
 const GOLDEN = 0.6180339887498949;
@@ -268,6 +269,9 @@ export function eachVisibleDot(dots, view, m, time, emit) {
   const { cosT, sinT, contrast, scatter, trail, colors } = view;
   const rings = ringState(dots, time, new Float64Array(dots.nr * 8));
   const o = { p: [0, 0, 0] };
+  const turn = spiralTurn(time);
+  const cr = Math.cos(view.roll);
+  const sr = Math.sin(view.roll);
   const counts = m.reach.map(dots.prefix);
   const count = Math.max(...counts);
   const segs = trail > 0 ? 16 : 0;
@@ -289,8 +293,18 @@ export function eachVisibleDot(dots, view, m, time, emit) {
       if (presence(a, c, o.sr, o.sf) < 0.5) continue;
       if (!order && !segs && (o.sf * 2 * Math.PI * r) / rings[ring + 4] < MIN_ON_RING) continue;
       if (order && Math.hypot(x, y) > impact(R_IN, Math.PI - o.p[2])) continue;
-      const band = (Math.log(z) - m.zLo) / Math.max(1e-4, m.zHi - m.zLo);
-      const color = Math.max(0, Math.min(colors - 1, Math.floor(band * colors)));
+      const mark = {
+        ring: dots.data[4 * i],
+        r,
+        phi,
+        shift: (Math.log(z) - m.zLo) / Math.max(1e-4, m.zHi - m.zLo),
+        light: Math.min(1, d),
+        x: (x * cr - y * sr) / view.halfW,
+        y: (x * sr + y * cr) / view.halfH,
+        jx: dots.jitter[2 * i],
+        jy: dots.jitter[2 * i + 1],
+      };
+      const color = pickPen(view.mix, mark, colors, view.blend, turn, dots.rOut);
       const pts = [x, y];
       for (let s = 1; s <= segs; s++) {
         project(r, phi - (rings[ring + 5] * trail * s) / segs, cosT, sinT, order, o.p);

@@ -81,7 +81,7 @@ A live simulation of a black hole and its accretion disk, drawn in dots after Je
 
 - **Physics**: light paths around a non-rotating black hole are integrated once into a table, which then bends every dot into place on the GPU (WebGL 2). Dot density follows the disk's brightness, including Doppler and gravitational shift, and the inner disk orbits faster than the outer one, as it should. The ghost image of the disk's underside and the photon ring are included.
 - **Controls**: drag to tilt and roll, scroll to zoom, Space to pause. Trail turns dots into orbit strokes.
-- **Plotter export**: the current frame as an SVG in millimetres. Colours splits the marks by how far their light is shifted, one layer per pen.
+- **Plotter export**: the current frame as an SVG in millimetres. With several pens, Mix decides which one draws what (light shift, brightness, gradients, spiral, stripes or random), and each pen gets its own layer.
 
 ### SVG Creator (`src/apps/svg-creator/`)
 
