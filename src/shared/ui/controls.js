@@ -252,7 +252,7 @@ export function useClickOutside(open, refs, onClose) {
     const handler = (e) => {
       if (refs.every((r) => !r.current?.contains(e.target))) onCloseRef.current();
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('pointerdown', handler, true);
+    return () => document.removeEventListener('pointerdown', handler, true);
   }, [open]);
 }

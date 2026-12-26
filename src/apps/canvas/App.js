@@ -270,7 +270,7 @@ function Canvas() {
         editor.importFiles(files, editor.toWorld(...editor.local(e)));
       }}
     >
-      <AppHeader title="Canvas">
+      <AppHeader>
         <Tool title="Keyboard shortcuts" active={help} onClick={() => setHelp(!help)}>
           <Keyboard size={16} />
         </Tool>

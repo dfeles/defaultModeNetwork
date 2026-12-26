@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { Keyboard } from 'lucide-react';
 import AppHeader from '../../shared/ui/AppHeader';
 import { ToastProvider, useToast } from '../../shared/ui/Toast';
+import { useAppActive } from '../../shared/navigation';
 import { useClickOutside } from '../../shared/ui/controls';
 import { getMostUsedColor } from '../../shared/lib/color';
 import { downloadBlob, downloadText as downloadSVG } from '../../shared/lib/download';
@@ -108,6 +109,7 @@ function ShortcutsButton() {
 
 function DitherApp() {
   const toast = useToast();
+  const active = useAppActive(); // Dither stays open, with your images, behind the other apps
 
   // ---- Settings ---------------------------------------------------------
   const [settings, setSettings] = useState(loadSettings);
@@ -280,11 +282,11 @@ function DitherApp() {
   const hasFrames = frameCount > 1;
 
   useEffect(() => {
-    if (!playing || !hasFrames) return undefined;
+    if (!playing || !hasFrames || !active) return undefined;
     const delay = Math.max(16, ((gifFrames[frameIndex]?.delay || 10) * 10) / 8);
     const t = setTimeout(() => setFrameIndex((i) => (i + 1) % frameCount), delay);
     return () => clearTimeout(t);
-  }, [playing, hasFrames, frameIndex, frameCount, gifFrames]);
+  }, [playing, hasFrames, active, frameIndex, frameCount, gifFrames]);
 
   const stepFrame = (d) => {
     if (!hasFrames) return;
@@ -417,6 +419,7 @@ function DitherApp() {
   };
 
   useEffect(() => {
+    if (!active) return undefined;
     const onPaste = (e) => {
       if (settingsRef.current.page !== 'dither') return;
       const file = Array.from(e.clipboardData?.files || []).find((f) => f.type.startsWith('image/'));
@@ -427,7 +430,7 @@ function DitherApp() {
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [addImage, toast]);
+  }, [active, addImage, toast]);
 
   const onDitherPage = settings.page === 'dither';
   useShortcuts({
@@ -443,7 +446,7 @@ function DitherApp() {
     r: () => { if (!settings.applyGenerative) return false; set('generativeSeed', Math.floor(Math.random() * 10000)); },
     'mod+e': () => (onDitherPage ? handleExport() : handleExportAnimate()),
     'mod+o': () => openInputRef.current?.click(),
-  });
+  }, active);
 
   const ctx = useMemo(
     () => ({ settings, set, update, animated, setAnimated, clearAnimated, showAnim: hasFrames }),
@@ -461,7 +464,6 @@ function DitherApp() {
         onDrop={onDitherPage ? handleDrop : (e) => e.preventDefault()}
       >
         <AppHeader
-          title="Dither"
           tabs={[{ id: 'dither', label: 'Dither' }, { id: 'animate', label: `Animate${animateFrames.length ? ` (${animateFrames.length})` : ''}` }]}
           activeTab={settings.page}
           onTabChange={(p) => set('page', p)}

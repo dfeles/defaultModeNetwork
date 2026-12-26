@@ -1,0 +1,41 @@
+[
+  {
+    "id": "dither",
+    "name": "Dither",
+    "page": "dither.html",
+    "description": "Dither images and turn them into SVG line art",
+    "keepAlive": true
+  },
+  {
+    "id": "svg-creator",
+    "name": "SVG Creator",
+    "page": "app.html",
+    "description": "STL to SVG converter with shader-based edge detection",
+    "devOverlay": true
+  },
+  {
+    "id": "game-of-life",
+    "name": "Game of Life",
+    "page": "game-of-life.html",
+    "description": "Cellular automata seeded from an image",
+    "devOverlay": true
+  },
+  {
+    "id": "terrain",
+    "name": "Terrain",
+    "page": "terrain.html",
+    "description": "3D landscapes to pen-plotter SVG"
+  },
+  {
+    "id": "canvas",
+    "name": "Canvas",
+    "page": "canvas.html",
+    "description": "Arrange SVGs for the pen plotter"
+  },
+  {
+    "id": "murmuration",
+    "name": "Murmuration",
+    "page": "murmuration.html",
+    "description": "Watch the collective mind of a group, from thirty people to a million"
+  }
+]

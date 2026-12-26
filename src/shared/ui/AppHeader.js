@@ -1,13 +1,5 @@
 import React from 'react';
-
-export const APPS = [
-  { id: 'dither', name: 'Dither', href: '/dither.html' },
-  { id: 'svg', name: 'SVG Creator', href: '/app.html' },
-  { id: 'gameoflife', name: 'Game of Life', href: '/game-of-life.html' },
-  { id: 'terrain', name: 'Terrain', href: '/terrain.html' },
-  { id: 'canvas', name: 'Canvas', href: '/canvas.html' },
-  { id: 'murmuration', name: 'Murmuration', href: '/murmuration.html' },
-];
+import AppMenu from './AppMenu';
 
 /** The ∀ mark linking back to the landing page. */
 export function HomeLink({ className = '' }) {
@@ -28,14 +20,14 @@ export function HomeLink({ className = '' }) {
 }
 
 /**
- * Shared top bar: ∀ home link, the app's title, optional tabs in the middle and
+ * Shared top bar: ∀ home link, the menu of apps, optional tabs in the middle and
  * actions on the right.
  */
-export default function AppHeader({ title, tabs, activeTab, onTabChange, children }) {
+export default function AppHeader({ tabs, activeTab, onTabChange, children }) {
   return (
     <header className="h-12 px-4 border-b border-dither-border flex-shrink-0 flex items-center gap-4 bg-dither-bg text-dither-text">
       <HomeLink />
-      <span className="text-[15px] font-semibold tracking-wide">{title}</span>
+      <AppMenu />
       {tabs && (
         <nav className="flex items-center gap-1 ml-2" role="tablist">
           {tabs.map((t) => (

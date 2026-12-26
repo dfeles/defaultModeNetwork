@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Shuffle, SlidersHorizontal } from 'lucide-react';
 import { HomeLink } from '../../shared/ui/AppHeader';
+import AppMenu from '../../shared/ui/AppMenu';
 import { ToastProvider, useToast } from '../../shared/ui/Toast';
 import { downloadBlob, downloadText } from '../../shared/lib/download';
 import { Engine, UnsupportedError } from './engine/engine';
@@ -343,7 +344,7 @@ function Murmuration() {
   if (failure) {
     return (
       <main className="mm-failure">
-        <HomeLink />
+        <div className="mm-home"><HomeLink /><AppMenu /></div>
         {failure === 'unsupported' ? (
           <>
             <h1>This browser can’t run the murmuration</h1>
@@ -375,7 +376,7 @@ function Murmuration() {
         <span className="mm-hold" style={{ left: holding[0], top: holding[1] }} aria-hidden="true"><i /><i /><i /></span>
       )}
 
-      <div className="mm-home"><HomeLink /></div>
+      <div className="mm-home"><HomeLink /><AppMenu /></div>
       <button type="button" className="mm-menu" onClick={() => setTuning((v) => !v)} aria-pressed={tuning} title="Settings" aria-label="Settings">
         <SlidersHorizontal size={17} />
       </button>

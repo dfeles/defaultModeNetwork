@@ -93,10 +93,11 @@ const isTyping = (el) =>
  * "mod+e" (⌘ on Mac, Ctrl elsewhere), "space", "arrowleft", "+", "0", "escape"…
  * Shortcuts without a modifier are ignored while typing in a field.
  */
-export function useShortcuts(bindings) {
+export function useShortcuts(bindings, enabled = true) {
   const ref = useRef(bindings);
   ref.current = bindings;
   useEffect(() => {
+    if (!enabled) return undefined;
     const onKey = (e) => {
       const mod = e.metaKey || e.ctrlKey;
       let key = e.key.toLowerCase();
@@ -109,5 +110,5 @@ export function useShortcuts(bindings) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [enabled]);
 }

@@ -520,7 +520,7 @@ export default function App() {
 
   return (
     <div className="h-screen min-h-0 flex flex-col overflow-hidden bg-dither-bg text-dither-text">
-      <AppHeader title="Terrain">
+      <AppHeader>
           <select
             className="bg-dither-panel border border-dither-border rounded px-2 py-1.5 text-xs text-dither-text max-w-[180px]"
             value=""

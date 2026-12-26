@@ -105,6 +105,7 @@ export default class Editor {
     this.load();
     return () => {
       offs.forEach((off) => off());
+      if (this.saveTimer) this.save(); // don't lose the last edit when switching apps
       cancelAnimationFrame(this.raf);
       this.raf = 0;
     };
@@ -139,6 +140,7 @@ export default class Editor {
 
   async save() {
     clearTimeout(this.saveTimer);
+    this.saveTimer = 0;
     if (this.storageBroken) return;
     if (this.saving) {
       this.saveAgain = true;

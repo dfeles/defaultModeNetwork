@@ -1578,7 +1578,7 @@ function App() {
 
   return (
     <div className="app-shell">
-      <AppHeader title="SVG Creator" />
+      <AppHeader />
     <div
       className="app app--with-header"
       onDragEnter={handleDragEnter}
