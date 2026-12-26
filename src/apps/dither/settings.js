@@ -98,6 +98,10 @@ export const DEFAULT_SETTINGS = Object.freeze({
   animateGridPadding: 4,
   animateGridMargin: 0,
   animateGridReverse: true,
+  animateGridCorners: false, // crosses where the grid lines meet
+  animateGridCornerSize: 6,
+  animateGridCornerColor: '#ffffff',
+  animateBgColor: '#0a0a0a',
   animateKentos: [],
 });
 
@@ -113,6 +117,10 @@ const APP_LEVEL_KEYS = new Set([
   'animateGridPadding',
   'animateGridMargin',
   'animateGridReverse',
+  'animateGridCorners',
+  'animateGridCornerSize',
+  'animateGridCornerColor',
+  'animateBgColor',
   'animateKentos',
 ]);
 

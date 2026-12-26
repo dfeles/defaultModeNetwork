@@ -4,9 +4,8 @@ import { hersheyPaths, HERSHEY_FONTS } from '../../../shared/lib/hersheyFont';
 import { randomColor } from '../../../shared/lib/color';
 import { Button, NumberInput, Section, Segmented, Toggle, inputClass } from '../../../shared/ui/controls';
 import { useDither } from '../DitherContext';
-import { orderFrames } from '../animateExport';
+import { CORNERS, kentoCorners, orderFrames } from '../animateExport';
 
-const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 const imagesOnly = (files) => Array.from(files || []).filter((f) => f.type.startsWith('image/'));
 export const frameFromFile = (f) => ({
   id: `al-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -31,18 +30,43 @@ function KentoLabel({ kento, label, style }) {
   );
 }
 
+/** A cross centred on a point of the cell. */
+function Cross({ left, top, arm, color }) {
+  return (
+    <svg className="absolute pointer-events-none z-10" style={{ left, top, overflow: 'visible' }} width="1" height="1" aria-hidden>
+      <path d={`M${-arm} 0H${arm}M0 ${-arm}V${arm}`} stroke={color || '#ffffff'} strokeWidth="0.5" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Crosses at this cell's grid corners. Each corner is drawn by one cell only. */
+function GridCorners({ col, row, settings: s }) {
+  const half = s.animateGridPadding / 2;
+  const xs = [col === 0 ? 0 : -half];
+  const ys = [row === 0 ? 0 : -half];
+  if (col === s.animateGridCols - 1) xs.push('100%');
+  if (row === s.animateGridRows - 1) ys.push('100%');
+  return xs.flatMap((x) => ys.map((y) => (
+    <Cross key={`${x} ${y}`} left={x} top={y} arm={s.animateGridCornerSize} color={s.animateGridCornerColor} />
+  )));
+}
+
 function GridPreview({ frames }) {
   const { settings: s } = useDither();
   const ordered = orderFrames(frames, s.animateGridReverse);
   const perPage = Math.max(1, s.animateGridCols * s.animateGridRows);
   const pageCount = Math.max(1, Math.ceil(ordered.length / perPage));
   const m = s.animateGridMargin;
-  const cornerPos = {
-    'top-left': { top: m + 4, left: m + 4 },
-    'top-right': { top: m + 4, right: m + 4 },
-    'bottom-left': { bottom: m + 4, left: m + 4 },
-    'bottom-right': { bottom: m + 4, right: m + 4 },
+  const inset = (k) => (k.outsidePad ? -s.animateGridPadding / 2 : m + 4);
+  const cornerPos = (corner, k) => {
+    const [y, x] = corner.split('-');
+    return { [y]: inset(k), [x]: inset(k) };
   };
+  const crossPos = (corner, k) => ({
+    left: corner.endsWith('left') ? inset(k) : `calc(100% - ${inset(k)}px)`,
+    top: corner.startsWith('top') ? inset(k) : `calc(100% - ${inset(k)}px)`,
+  });
+  const spills = s.animateGridCorners || s.animateKentos.some((k) => k.outsidePad);
   return (
     <div className="flex flex-col gap-6 items-center w-full">
       {Array.from({ length: pageCount }).map((_, p) => (
@@ -60,19 +84,22 @@ function GridPreview({ frames }) {
               const index = p * perPage + i;
               const frame = ordered[index];
               return (
-                <div key={i} className="aspect-square overflow-hidden relative outline outline-1 outline-white/[0.04]">
+                <div key={i} className={`aspect-square relative outline outline-1 outline-white/[0.04] ${spills ? '' : 'overflow-hidden'}`}>
                   {frame && <img src={frame.imagePreviewUrl} alt={frame.name} className="w-full h-full object-contain" style={{ padding: `${m}px` }} />}
-                  {s.animateKentos.map((k) => {
+                  {s.animateGridCorners && <GridCorners col={i % s.animateGridCols} row={Math.floor(i / s.animateGridCols)} settings={s} />}
+                  {s.animateKentos.flatMap((k) => kentoCorners(k).map((corner) => {
+                    const key = `${k.id}-${corner}`;
+                    if (k.type === 'cross') return <Cross key={key} {...crossPos(corner, k)} arm={k.size || 10} color={k.color} />;
                     if (k.type === 'number' || k.type === 'text') {
                       const label = k.type === 'text' ? (k.text || '') : String(index + 1);
-                      return label ? <KentoLabel key={k.id} kento={k} label={label} style={cornerPos[k.corner]} /> : null;
+                      return label ? <KentoLabel key={key} kento={k} label={label} style={cornerPos(corner, k)} /> : null;
                     }
                     return k.svgUrl ? (
-                      <div key={k.id} className="absolute pointer-events-none" style={cornerPos[k.corner]}>
+                      <div key={key} className="absolute pointer-events-none" style={cornerPos(corner, k)}>
                         <img src={k.svgUrl} alt="" className="w-5 h-5 object-contain" />
                       </div>
                     ) : null;
-                  })}
+                  }))}
                 </div>
               );
             })}
@@ -93,24 +120,31 @@ function KentoEditor({ kento: k, onChange, onRemove }) {
         </button>
       </div>
       <div className="grid grid-cols-2 gap-1">
-        {CORNERS.map((c) => (
+        {[...CORNERS, 'all'].map((c) => (
           <button
             key={c}
             type="button"
             onClick={() => onChange({ corner: c })}
             className={`px-2 py-1 text-[11px] rounded border cursor-pointer transition-colors ${
               k.corner === c ? 'border-dither-border-active text-dither-text bg-white/[0.06]' : 'border-dither-border text-dither-muted bg-transparent hover:bg-white/[0.04]'
-            }`}
+            } ${c === 'all' ? 'col-span-2' : ''}`}
           >
-            {c}
+            {c === 'all' ? 'all corners' : c}
           </button>
         ))}
       </div>
+      <Toggle label="Outside padding" checked={!!k.outsidePad} onChange={(v) => onChange({ outsidePad: v })} />
       <Segmented
         value={k.type}
         onChange={(t) => onChange({ type: t })}
-        options={[{ value: 'number', label: 'Number' }, { value: 'text', label: 'Text' }, { value: 'svg', label: 'SVG' }]}
+        options={[{ value: 'number', label: 'Number' }, { value: 'text', label: 'Text' }, { value: 'svg', label: 'SVG' }, { value: 'cross', label: 'Cross' }]}
       />
+      {k.type === 'cross' && (
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] text-dither-muted-light">Arm size</span>
+          <NumberInput value={k.size ?? 10} min={1} max={100} onChange={(v) => onChange({ size: v })} />
+        </div>
+      )}
       {(k.type === 'number' || k.type === 'text') && (
         <>
           {k.type === 'text' && (
@@ -202,7 +236,7 @@ export default function AnimatePage({ frames, setFrames, onExport }) {
         )}
       </aside>
 
-      <div className="flex-1 min-w-0 flex items-start justify-center p-6 overflow-auto">
+      <div className="flex-1 min-w-0 flex items-start justify-center p-6 overflow-auto" style={{ backgroundColor: s.animateBgColor }}>
         {frames.length === 0 ? (
           <div className={`border-2 border-dashed rounded-xl w-[480px] max-w-full h-[320px] flex flex-col gap-2 items-center justify-center text-dither-muted-mid text-base select-none transition-colors ${dragging ? 'border-dither-border-active bg-white/[0.04]' : 'border-dither-border'}`}>
             <span>Drop frames here</span>
@@ -221,6 +255,23 @@ export default function AnimatePage({ frames, setFrames, onExport }) {
       </div>
 
       <aside className="w-[260px] flex-shrink-0 min-h-0 border-l border-dither-border flex flex-col overflow-y-auto overflow-x-hidden p-4 gap-3">
+        <div className="flex items-center justify-between">
+          <span className="text-[12px] text-dither-muted-light">Background</span>
+          <div className="flex items-center gap-1.5">
+            {['#0a0a0a', '#ffffff'].map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => set('animateBgColor', c)}
+                className={`w-5 h-5 p-0 rounded-sm border cursor-pointer ${s.animateBgColor === c ? 'border-dither-border-light ring-1 ring-dither-border-light' : 'border-dither-border'}`}
+                style={{ backgroundColor: c }}
+                title={c}
+                aria-label={`Background ${c}`}
+              />
+            ))}
+            <input type="color" value={s.animateBgColor} onChange={(e) => set('animateBgColor', e.target.value)} className="w-5 h-5 rounded-sm cursor-pointer border border-dither-border bg-transparent" title="Custom color" aria-label="Background color" />
+          </div>
+        </div>
         {!s.animateGridEnabled ? (
           <button type="button" onClick={() => set('animateGridEnabled', true)} className={dashedButton}>
             <Plus size={14} /> Grid
@@ -247,6 +298,16 @@ export default function AnimatePage({ frames, setFrames, onExport }) {
                 </div>
               ))}
               <Toggle label="Reverse order" checked={s.animateGridReverse} onChange={(v) => set('animateGridReverse', v)} />
+              <Toggle label="Corner marks" checked={s.animateGridCorners} onChange={(v) => set('animateGridCorners', v)} />
+              {s.animateGridCorners && (
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] text-dither-muted-light">Arm size</span>
+                  <div className="flex items-center gap-2">
+                    <NumberInput value={s.animateGridCornerSize} min={1} max={100} onChange={(v) => set('animateGridCornerSize', v)} />
+                    <input type="color" value={s.animateGridCornerColor} onChange={(e) => set('animateGridCornerColor', e.target.value)} className="w-8 h-6 rounded cursor-pointer border border-dither-border bg-transparent" aria-label="Corner mark color" />
+                  </div>
+                </div>
+              )}
             </Section>
           </div>
         )}

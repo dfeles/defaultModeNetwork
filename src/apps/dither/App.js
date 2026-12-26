@@ -383,7 +383,7 @@ function DitherApp() {
         imagePreviewUrl: URL.createObjectURL(new Blob([f.svg], { type: 'image/svg+xml' })),
       }));
       setAnimateFrames((prev) => [...prev, ...frames]);
-      set('page', 'animate');
+      update({ page: 'animate', animateBgColor: settingsRef.current.canvasBgColor });
       toast(`Added ${frames.length} frame${frames.length === 1 ? '' : 's'} to Animate`);
     } catch (err) {
       console.error('Send to Animate failed:', err);

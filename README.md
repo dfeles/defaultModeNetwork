@@ -2,19 +2,19 @@
 
 **defaultModeNetwork.cc** is an initiative of open source creative tools, in a world where there is no intellectual property, just a common creative.
 
-This repository holds six browser apps that share one React codebase. `pnpm build` builds all of them, plus the landing page, into one site.
+This repository holds one React app with six tools in it. The menu in the header switches between them without reloading, and each tool keeps its own address.
 
-| App | Page | Source | Dev command |
-| --- | --- | --- | --- |
-| Dither | `/dither.html` | `src/apps/dither/` | `pnpm start` |
-| Game of Life | `/game-of-life.html` | `src/apps/game-of-life/` | `pnpm start:gameoflife` |
-| Terrain (3D planes to plotter SVG) | `/terrain.html` | `src/apps/terrain/` | `pnpm start:terrain` |
-| Canvas (arrange SVGs for the plotter) | `/canvas.html` | `src/apps/canvas/` | `pnpm start:canvas` |
-| Murmuration (needs WebGPU) | `/murmuration.html` | `src/apps/murmuration/` | `pnpm start:murmuration` |
-| SVG Creator (STL/image to SVG) | `/app.html` | `src/apps/svg-creator/` | `pnpm start:app` |
-| Landing page | `/` | `public/index.html` | (static) |
+| App | Page | Source |
+| --- | --- | --- |
+| Dither | `/dither.html` | `src/apps/dither/` |
+| Game of Life | `/game-of-life.html` | `src/apps/game-of-life/` |
+| Terrain (3D planes to plotter SVG) | `/terrain.html` | `src/apps/terrain/` |
+| Canvas (arrange SVGs for the plotter) | `/canvas.html` | `src/apps/canvas/` |
+| Murmuration (needs WebGPU) | `/murmuration.html` | `src/apps/murmuration/` |
+| SVG Creator (STL/image to SVG) | `/app.html` | `src/apps/svg-creator/` |
+| Landing page | `/` | `public/index.html` |
 
-The list of apps lives in `craco.config.js`.
+The list of apps lives in `src/apps/apps.json`. To add one, create `src/apps/<id>/App.js` with a default export that renders the shared `AppHeader`, and add an entry with that `id` to the list. It should clean up after itself when it unmounts. Set `keepAlive` to keep an app open in the background while another one is showing, as Dither does so that your images stay loaded.
 
 ## The apps
 
@@ -26,7 +26,7 @@ An image dithering and generative art tool with two pages, **Dither** and **Anim
 - **Dithering**: WebGL-accelerated error diffusion and ordered dithering (Floyd-Steinberg, Atkinson, Jarvis-Judice-Ninke, Stucki, Burkes, Sierra, Sierra Lite, Two-Row Sierra, Ordered/Bayer), with resolution, threshold, contrast, brightness and levels controls.
 - **Color**: custom or rainbow palettes, background removal and foreground keep thresholds, accent colors.
 - **Generative layer**: turns the image into plotter-style vector drawings: lines, circles, particles (flocking simulation), topographic contours, a single spiral or many spirals, with noise, Perlin and sine distortion, masking, rotation and a seed.
-- **Animate page**: lay out frames in a grid with padding and margins, and add corner labels set in Hershey single-stroke fonts.
+- **Animate page**: lay out frames in a grid with padding and margins, add corner labels set in Hershey single-stroke fonts, crosses at the grid corners, and a background colour.
 - **Export**: PNG, or SVG (one per frame for GIFs), with an optional transparent, stroke-only mode for pen plotters.
 - **Persistence**: settings and named presets are saved in `localStorage`.
 - **Canvas**: scroll or drag to pan, pinch or ⌘/Ctrl-scroll to zoom at the cursor, double-click to fit.
@@ -43,7 +43,7 @@ Cellular automata seeded from an image. Load an image, and its pixels become the
 
 ### Terrain (`src/apps/terrain/`)
 
-Generate 3D landscapes and turn them into pen-plotter SVGs. Run it with `pnpm start:terrain`.
+Generate 3D landscapes and turn them into pen-plotter SVGs.
 
 - **Terrain generators**: fbm mountains, ridged ranges, a single peak, volcano/crater, dunes, ripples, sine waves, a flat plane, or your own heightmap image; with seed, height, contrast, edge falloff, domain warp, sea level and terraces. Square or circular domain, optional solid base.
 - **Wireframes**: stack any number of pattern layers: parallel lines, grid, triangle grid, radial spokes, concentric circles, polar grid, spiral, wavy lines and elevation contours. Each layer becomes its own SVG layer (one pen each).
@@ -54,7 +54,7 @@ Generate 3D landscapes and turn them into pen-plotter SVGs. Run it with `pnpm st
 
 ### Canvas (`src/apps/canvas/`)
 
-A small Framer-like canvas for arranging SVGs before plotting. Run it with `pnpm start:canvas`.
+A small Framer-like canvas for arranging SVGs before plotting.
 
 - **Import**: drop, paste or pick SVGs, at their real size in millimetres. Every shape becomes an outline, because a pen can't fill. Text has to be converted to outlines first.
 - **Arrange**: move, scale and rotate, with snapping to the paper and to other SVGs. Exact numbers, alignment and paper size are in the sidebar.
@@ -65,7 +65,7 @@ A small Framer-like canvas for arranging SVGs before plotting. Run it with `pnpm
 
 ### Murmuration (`src/apps/murmuration/`)
 
-A 2D machine for watching the collective mind of a group, from 30 people to a million. Run it with `pnpm start:murmuration`. It needs a browser with WebGPU.
+A 2D machine for watching the collective mind of a group, from 30 people to a million. It needs a browser with WebGPU.
 
 - **Scenes**: eight kinds of group (one mind, default mode, effervescence, two camps, the quarter, counter culture, alarm, strangers), each based on a published finding and linked to its source. They live in `scenes.js`.
 - **Settings** (top right): scene, number of people, the Seek/Separate and Align/Counter culture compass, saving, and fine tuning for groups, mind and drawing.
@@ -94,28 +94,23 @@ pnpm install
 ### Running an app locally
 
 ```bash
-pnpm start              # Dither at http://localhost:3000
-pnpm start:gameoflife   # Game of Life
-pnpm start:canvas       # Canvas
-pnpm start:app          # SVG Creator
-pnpm start:terrain      # Terrain
-pnpm start:murmuration  # Murmuration
+pnpm start
 ```
 
-In development the app you start is served at `http://localhost:3000/`.
+This serves the landing page at `http://localhost:3000/` and every app at its own page, for example `http://localhost:3000/dither.html`.
 
 ### Building
 
 ```bash
-pnpm run build          # every app + landing page -> build/
+pnpm run build          # the site -> build/
 npx serve build         # try the production build locally
 ```
 
-`APP_NAME=<dither|gameoflife|terrain|canvas|murmuration|app> pnpm exec craco build` builds a single app instead. Set `OUTPUT_DIR` to write the JavaScript bundle and HTML to another folder.
+Set `OUTPUT_DIR` to write the JavaScript bundle and HTML to another folder.
 
 ## Deployment
 
-The site is deployed on [Vercel](https://vercel.com) with the settings in `vercel.json` (`pnpm run build`, output in `build/`). Every app gets its own page, and the code they share (React, three.js, …) is split into common chunks so it is downloaded once. Heavy code that only some features need, like three.js for ordered dithering, the SVG exporter and the Hershey fonts, is loaded on demand.
+The site is deployed on [Vercel](https://vercel.com) with the settings in `vercel.json` (`pnpm run build`, output in `build/`). Every app has its own page address, and its code is downloaded when you first open it; the code they share is downloaded once. Heavy code that only some features need, like three.js for ordered dithering, the SVG exporter and the Hershey fonts, is loaded on demand.
 
 STL and sample image files are fetched from GitHub at runtime, so they don't count against Vercel bandwidth.
 
@@ -132,34 +127,36 @@ STL and sample image files are fetched from GitHub at runtime, so they don't cou
 
 ```
 defaultModeNetwork/
-├── craco.config.js            # The apps: entry point, HTML template and page name for each
+├── craco.config.js            # Makes one HTML page per app from apps.json
 ├── vercel.json                # Vercel build settings
 ├── public/
-│   ├── index.html             # Landing page
-│   ├── dither.html            # HTML templates for each app
-│   ├── game-of-life.html
-│   └── app.html
+│   └── index.html             # Landing page
 └── src/
     ├── apps/
+    │   ├── apps.json              # The list of apps: name, page, description
     │   ├── dither/
-    │   │   ├── AppDither.js       # Layout, image layers, frames, export actions
+    │   │   ├── App.js             # Layout, image layers, frames, export actions
     │   │   ├── settings.js        # Every setting with its default, load/save, migrations
     │   │   ├── pipeline.js        # Preview, PNG and SVG rendering as plain functions
     │   │   ├── animateExport.js   # Animate grid SVG pages
     │   │   ├── hooks.js           # Latest-only renderer, image loading, shortcuts
     │   │   └── components/        # Panels, canvas with pan/zoom, toolbar, Animate page
-    │   ├── game-of-life/          # AppGameOfLife.js, GameOfLife.js (simulations + controls)
-    │   ├── murmuration/          # App, scenes, themes, notebook line; engine/ holds the WebGPU code
+    │   ├── game-of-life/          # App.js, GameOfLife.js (simulations + controls)
+    │   ├── terrain/               # App.js, pipeline/ (runs in a Web Worker)
+    │   ├── canvas/                # App.js, engine/ (editor, geometry, renderer, SVG import and export)
+    │   ├── murmuration/           # App, scenes, themes, notebook line; engine/ holds the WebGPU code
     │   └── svg-creator/           # App.js, STL viewer, export panel
     ├── shared/
-    │   ├── mountApp.js            # Shared entry: mounts an app, dev-only tools
-    │   ├── ui/                    # Header with ∀ link, slider, toggles, toasts
+    │   ├── navigation.js          # Which app is open, switching between apps
+    │   ├── ui/                    # Header with ∀ link and app menu, slider, toggles, toasts
     │   ├── components/            # ControlPanel, ImageViewer (SVG Creator + Game of Life)
     │   ├── lib/                   # Dithering (CPU + WebGL), generative effects, SVG export, GIF, Hershey fonts, colors
     │   ├── shaders/               # three.js materials
     │   ├── config/stlFiles.js     # Remote STL/image file URLs
     │   └── styles/                # Tailwind entry and the sidebar layout CSS
-    ├── index.js                   # Required by Create React App; falls back to Dither
+    ├── App.js                     # Shows the app that matches the address
+    ├── index.js                   # Entry point
+    ├── page.html                  # HTML template for the app pages
     └── setupProxy.js              # Dev proxy for GitHub-hosted files
 ```
 
