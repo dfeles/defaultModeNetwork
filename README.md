@@ -2,7 +2,7 @@
 
 **defaultModeNetwork.cc** is an initiative of open source creative tools, in a world where there is no intellectual property, just a common creative.
 
-This repository holds five browser apps that share one React codebase. `pnpm build` builds all of them, plus the landing page, into one site.
+This repository holds six browser apps that share one React codebase. `pnpm build` builds all of them, plus the landing page, into one site.
 
 | App | Page | Source | Dev command |
 | --- | --- | --- | --- |
@@ -10,6 +10,7 @@ This repository holds five browser apps that share one React codebase. `pnpm bui
 | Game of Life | `/game-of-life.html` | `src/apps/game-of-life/` | `pnpm start:gameoflife` |
 | Terrain (3D planes to plotter SVG) | `/terrain.html` | `src/apps/terrain/` | `pnpm start:terrain` |
 | Canvas (arrange SVGs for the plotter) | `/canvas.html` | `src/apps/canvas/` | `pnpm start:canvas` |
+| Murmuration (needs WebGPU) | `/murmuration.html` | `src/apps/murmuration/` | `pnpm start:murmuration` |
 | SVG Creator (STL/image to SVG) | `/app.html` | `src/apps/svg-creator/` | `pnpm start:app` |
 | Landing page | `/` | `public/index.html` | (static) |
 
@@ -62,6 +63,17 @@ A small Framer-like canvas for arranging SVGs before plotting. Run it with `pnpm
 - **Shortcuts** follow Framer; the keyboard button lists them. Work is saved in the browser (IndexedDB).
 - **Performance**: geometry lives in typed arrays (`engine/geometry.js`), and drawing goes to off-screen buffers in small time slices (`engine/renderer.js`), so pan, zoom and drag stay smooth with large files.
 
+### Murmuration (`src/apps/murmuration/`)
+
+A 2D machine for watching the collective mind of a group, from 30 people to a million. Run it with `pnpm start:murmuration`. It needs a browser with WebGPU.
+
+- **Scenes**: eight kinds of group (one mind, default mode, effervescence, two camps, the quarter, counter culture, alarm, strangers), each based on a published finding and linked to its source. They live in `scenes.js`.
+- **Settings** (top right): scene, number of people, the Seek/Separate and Align/Counter culture compass, saving, and fine tuning for groups, mind and drawing.
+- **Touch**: press to make something happen (hold longer for a bigger event), drag to part the crowd, scroll to go from the whole group to one person. Up close, that person's path is written as a notebook line, with marks for events, harmony, conflict, indecision and changes of mind.
+- **Export**: PNG at twice the screen size, or SVG for pen plotters: up to 3,000 threads in one layer per ink, or the notebook line when following a person.
+- **Shortcuts**: Space pause, arrows or 1 to 8 for scenes, N someone else, J journey through all scenes, H hide the interface.
+- **How it works**: `engine/bodies.js` moves each group's body along a smooth path. `engine/simShaders.js` runs every person in WebGPU compute shaders: they are sorted into a grid (counting sort and prefix sum), look for about seven neighbours, and pass on heading, opinion, rhythm and alarm while keeping a loose place in their group. `engine/drawShaders.js` draws density as ink on paper. The rules are a sketch of the research, not a validated model of real groups.
+
 ### SVG Creator (`src/apps/svg-creator/`)
 
 The original Default Mode Network project: convert STL meshes or images to SVG.
@@ -86,6 +98,8 @@ pnpm start              # Dither at http://localhost:3000
 pnpm start:gameoflife   # Game of Life
 pnpm start:canvas       # Canvas
 pnpm start:app          # SVG Creator
+pnpm start:terrain      # Terrain
+pnpm start:murmuration  # Murmuration
 ```
 
 In development the app you start is served at `http://localhost:3000/`.
@@ -97,7 +111,7 @@ pnpm run build          # every app + landing page -> build/
 npx serve build         # try the production build locally
 ```
 
-`APP_NAME=<dither|gameoflife|terrain|canvas|app> pnpm exec craco build` builds a single app instead. Set `OUTPUT_DIR` to write the JavaScript bundle and HTML to another folder.
+`APP_NAME=<dither|gameoflife|terrain|canvas|murmuration|app> pnpm exec craco build` builds a single app instead. Set `OUTPUT_DIR` to write the JavaScript bundle and HTML to another folder.
 
 ## Deployment
 
@@ -135,6 +149,7 @@ defaultModeNetwork/
     │   │   ├── hooks.js           # Latest-only renderer, image loading, shortcuts
     │   │   └── components/        # Panels, canvas with pan/zoom, toolbar, Animate page
     │   ├── game-of-life/          # AppGameOfLife.js, GameOfLife.js (simulations + controls)
+    │   ├── murmuration/          # App, scenes, themes, notebook line; engine/ holds the WebGPU code
     │   └── svg-creator/           # App.js, STL viewer, export panel
     ├── shared/
     │   ├── mountApp.js            # Shared entry: mounts an app, dev-only tools

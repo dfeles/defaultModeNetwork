@@ -23,6 +23,11 @@ const APPS = {
     template: 'public/canvas.html',
     filename: 'canvas.html',
   },
+  murmuration: {
+    entry: 'src/apps/murmuration/index.js',
+    template: 'public/murmuration.html',
+    filename: 'murmuration.html',
+  },
   app: {
     entry: 'src/apps/svg-creator/index.js',
     template: 'public/app.html',

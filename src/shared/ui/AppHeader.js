@@ -6,6 +6,7 @@ export const APPS = [
   { id: 'gameoflife', name: 'Game of Life', href: '/game-of-life.html' },
   { id: 'terrain', name: 'Terrain', href: '/terrain.html' },
   { id: 'canvas', name: 'Canvas', href: '/canvas.html' },
+  { id: 'murmuration', name: 'Murmuration', href: '/murmuration.html' },
 ];
 
 /** The ∀ mark linking back to the landing page. */
