@@ -67,7 +67,8 @@ export async function buildAnimateGridSvgs(layers, s) {
       defs += `<clipPath id="${clipId}"><rect x="${cx + margin}" y="${cy + margin}" width="${inner}" height="${inner}"/></clipPath>\n`;
       const frame = frames[globalIndex];
       if (frame) {
-        cells += `<svg x="${cx + margin}" y="${cy + margin}" width="${inner}" height="${inner}" viewBox="${frame.vb}" preserveAspectRatio="xMidYMid meet" clip-path="url(#${clipId})">\n${frame.inner}\n</svg>\n`;
+        // The clip goes on a group: on the inner <svg> it would use the frame's own coordinates
+        cells += `<g clip-path="url(#${clipId})"><svg x="${cx + margin}" y="${cy + margin}" width="${inner}" height="${inner}" viewBox="${frame.vb}" preserveAspectRatio="xMidYMid meet">\n${frame.inner}\n</svg></g>\n`;
       }
       for (const k of s.animateKentos) {
         const size = k.size || 10;
