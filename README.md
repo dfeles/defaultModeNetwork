@@ -2,7 +2,7 @@
 
 **defaultModeNetwork.cc** is an initiative of open source creative tools, in a world where there is no intellectual property, just a common creative.
 
-This repository holds one React app with six tools in it. The menu in the header switches between them without reloading, and each tool keeps its own address.
+This repository holds one React app with seven tools in it. The menu in the header switches between them without reloading, and each tool keeps its own address.
 
 | App | Page | Source |
 | --- | --- | --- |
@@ -11,6 +11,7 @@ This repository holds one React app with six tools in it. The menu in the header
 | Terrain (3D planes to plotter SVG) | `/terrain.html` | `src/apps/terrain/` |
 | Canvas (arrange SVGs for the plotter) | `/canvas.html` | `src/apps/canvas/` |
 | Murmuration (needs WebGPU) | `/murmuration.html` | `src/apps/murmuration/` |
+| Black Hole | `/black-hole.html` | `src/apps/black-hole/` |
 | SVG Creator (STL/image to SVG) | `/app.html` | `src/apps/svg-creator/` |
 | Landing page | `/` | `public/index.html` |
 
@@ -73,6 +74,14 @@ A 2D machine for watching the collective mind of a group, from 30 people to a mi
 - **Export**: PNG at twice the screen size, or SVG for pen plotters: up to 3,000 threads in one layer per ink, or the notebook line when following a person.
 - **Shortcuts**: Space pause, arrows or 1 to 8 for scenes, N someone else, J journey through all scenes, H hide the interface.
 - **How it works**: `engine/bodies.js` moves each group's body along a smooth path. `engine/simShaders.js` runs every person in WebGPU compute shaders: they are sorted into a grid (counting sort and prefix sum), look for about seven neighbours, and pass on heading, opinion, rhythm and alarm while keeping a loose place in their group. `engine/drawShaders.js` draws density as ink on paper. The rules are a sketch of the research, not a validated model of real groups.
+
+### Black Hole (`src/apps/black-hole/`)
+
+A live simulation of a black hole and its accretion disk, drawn in dots after Jean-Pierre Luminet's 1979 image.
+
+- **Physics**: light paths around a non-rotating black hole are integrated once into a table, which then bends every dot into place on the GPU (WebGL 2). Dot density follows the disk's brightness, including Doppler and gravitational shift, and the inner disk orbits faster than the outer one, as it should. The ghost image of the disk's underside and the photon ring are included.
+- **Controls**: drag to tilt and roll, scroll to zoom, Space to pause. Trail turns dots into orbit strokes.
+- **Plotter export**: the current frame as an SVG in millimetres. Colours splits the marks by how far their light is shifted, one layer per pen.
 
 ### SVG Creator (`src/apps/svg-creator/`)
 
@@ -145,6 +154,7 @@ defaultModeNetwork/
     │   ├── terrain/               # App.js, pipeline/ (runs in a Web Worker)
     │   ├── canvas/                # App.js, engine/ (editor, geometry, renderer, SVG import and export)
     │   ├── murmuration/           # App, scenes, themes, notebook line; engine/ holds the WebGPU code
+    │   ├── black-hole/            # App.js, light bending (physics.js), dots, WebGL renderer, SVG export
     │   └── svg-creator/           # App.js, STL viewer, export panel
     ├── shared/
     │   ├── navigation.js          # Which app is open, switching between apps

@@ -37,5 +37,11 @@
     "name": "Murmuration",
     "page": "murmuration.html",
     "description": "Watch the collective mind of a group, from thirty people to a million"
+  },
+  {
+    "id": "black-hole",
+    "name": "Black Hole",
+    "page": "black-hole.html",
+    "description": "A live black hole and its glowing disk, drawn in dots for the plotter"
   }
 ]
